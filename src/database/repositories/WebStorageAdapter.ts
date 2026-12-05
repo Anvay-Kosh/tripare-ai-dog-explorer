@@ -1,17 +1,36 @@
+import { CURRENT_SCHEMA_VERSION } from '@/database/schema/tables';
+import type {
+  Breed,
+  BreedCardModel,
+  BreedGroup,
+  BreedGroupSummary,
+  CachedImageRecord,
+  DatasetSnapshot,
+  SyncMetadataInfo,
+} from '@/domain/entities/types';
+import {
+  classifySize,
+  deriveCombinedWeightMidpoint,
+  matchesSearchFallback,
+} from '@/domain/services/breedClassification';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { PersistenceAdapter, StoredBreedRow } from './persistenceCommon';
-import type { BreedGroup, SyncMetadataInfo } from '@/domain/entities/types';
-import type { SyncRunRow } from './BreedRepository';
+import type { PersistenceAdapter, SyncRunRow } from './BreedRepository';
 
 const KEYS = {
-  snapshot: 'tripare.active_snapshot',
-  breeds: 'tripare.breeds',
-  groups: 'tripare.groups',
-  syncMeta: 'tripare.sync_meta',
-  syncRun: 'tripare.sync_run',
-  favorites: 'tripare.favorites',
-  recent: 'tripare.recently_viewed',
+  activeSnapshot: 'tripare.v2.active_snapshot',
+  snapshots: 'tripare.v2.snapshots',
+  syncMeta: 'tripare.v2.sync_meta',
+  syncRuns: 'tripare.v2.sync_runs',
+  favorites: 'tripare.v2.favorites',
+  recent: 'tripare.v2.recently_viewed',
+  imageCache: 'tripare.v2.image_cache',
 };
+
+interface StoredSnapshotBundle {
+  snapshot: DatasetSnapshot;
+  breeds: Breed[];
+  groups: BreedGroup[];
+}
 
 function safeJsonParse<T>(raw: string | null): T | null {
   if (!raw) return null;
@@ -23,58 +42,159 @@ function safeJsonParse<T>(raw: string | null): T | null {
 }
 
 export class WebStorageAdapter implements PersistenceAdapter {
-  private snapshotId: string | null = null;
-  private breeds = new Map<string, StoredBreedRow>();
-  private groups: BreedGroup[] = [];
-  private favorites = new Set<string>();
+  private activeSnapshotId: string | null = null;
+  private snapshots = new Map<string, StoredSnapshotBundle>();
+  private favorites: string[] = [];
   private recent: string[] = [];
+  private imageCache = new Map<string, CachedImageRecord>();
 
   async init(): Promise<void> {
-    this.snapshotId = safeJsonParse<string>(await AsyncStorage.getItem(KEYS.snapshot));
-    const breeds = safeJsonParse<StoredBreedRow[]>(await AsyncStorage.getItem(KEYS.breeds)) ?? [];
-    this.breeds = new Map(breeds.map((b) => [b.breedId, b]));
-    this.groups = safeJsonParse<BreedGroup[]>(await AsyncStorage.getItem(KEYS.groups)) ?? [];
-    const favs = safeJsonParse<string[]>(await AsyncStorage.getItem(KEYS.favorites)) ?? [];
-    this.favorites = new Set(favs);
+    this.activeSnapshotId = safeJsonParse<string>(await AsyncStorage.getItem(KEYS.activeSnapshot));
+    const snapList =
+      safeJsonParse<StoredSnapshotBundle[]>(await AsyncStorage.getItem(KEYS.snapshots)) ?? [];
+    this.snapshots = new Map(snapList.map((s) => [s.snapshot.snapshotId, s]));
+    this.favorites = safeJsonParse<string[]>(await AsyncStorage.getItem(KEYS.favorites)) ?? [];
     this.recent = safeJsonParse<string[]>(await AsyncStorage.getItem(KEYS.recent)) ?? [];
+    const cached =
+      safeJsonParse<CachedImageRecord[]>(await AsyncStorage.getItem(KEYS.imageCache)) ?? [];
+    this.imageCache = new Map(cached.map((c) => [c.imageUrl, c]));
   }
 
-  async loadActiveSnapshot(): Promise<string | null> {
-    return this.snapshotId;
+  isFts5Available(): boolean {
+    return false;
   }
 
-  async loadAllBreeds(): Promise<StoredBreedRow[]> {
-    return Array.from(this.breeds.values());
+  async loadActiveSnapshotId(): Promise<string | null> {
+    return this.activeSnapshotId;
   }
 
-  async loadGroups(): Promise<BreedGroup[]> {
-    return this.groups;
+  async loadBreeds(snapshotId: string): Promise<Breed[]> {
+    const bundle = this.snapshots.get(snapshotId);
+    return bundle ? [...bundle.breeds].sort((a, b) => a.name.localeCompare(b.name)) : [];
   }
 
-  async stageSnapshot(snapshotId: string, breeds: StoredBreedRow[], groups: BreedGroup[]): Promise<void> {
-    this.snapshotId = snapshotId;
-    this.breeds = new Map(breeds.map((b) => [b.breedId, b]));
-    this.groups = groups;
-    await AsyncStorage.setItem(KEYS.snapshot, JSON.stringify(snapshotId));
-    await AsyncStorage.setItem(KEYS.breeds, JSON.stringify(breeds));
-    await AsyncStorage.setItem(KEYS.groups, JSON.stringify(groups));
+  async loadBreedById(snapshotId: string, breedId: string): Promise<Breed | null> {
+    const bundle = this.snapshots.get(snapshotId);
+    return bundle?.breeds.find((b) => b.id === breedId) ?? null;
   }
 
-  async activateSnapshot(): Promise<void> {
-    // staging and activation are combined on web storage
+  async loadBreedCards(snapshotId: string): Promise<BreedCardModel[]> {
+    const breeds = await this.loadBreeds(snapshotId);
+    return breeds.map((b) => {
+      const firstImg = b.images[0];
+      const thumbUrl = firstImg ? (firstImg.thumb ?? firstImg.url) : null;
+      return {
+        id: b.id,
+        name: b.name,
+        groupId: b.groupId,
+        thumbUrl,
+        localThumbPath: null,
+        sizeLabel: classifySize(b.measurements),
+        weightMidpointKg: deriveCombinedWeightMidpoint(b.measurements),
+        minLife: b.measurements.lifeMin,
+        maxLife: b.measurements.lifeMax ?? b.measurements.lifeMin,
+        hypoallergenic: b.hypoallergenic,
+        coatLength: b.coat.length,
+        coatType: b.coat.type,
+      };
+    });
   }
 
-  async cleanupSnapshots(): Promise<void> {}
+  async loadGroups(snapshotId: string): Promise<BreedGroup[]> {
+    const bundle = this.snapshots.get(snapshotId);
+    return bundle ? [...bundle.groups].sort((a, b) => a.name.localeCompare(b.name)) : [];
+  }
+
+  async loadGroupSummaries(snapshotId: string): Promise<BreedGroupSummary[]> {
+    const bundle = this.snapshots.get(snapshotId);
+    if (!bundle) return [];
+    return [...bundle.groups]
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .map((g) => {
+        const groupBreeds = bundle.breeds.filter((b) => b.groupId === g.id);
+        const firstImg = groupBreeds.find((b) => b.images.length > 0)?.images[0];
+        return {
+          ...g,
+          breedCount: groupBreeds.length,
+          coverImageUrl: firstImg ? (firstImg.thumb ?? firstImg.medium ?? null) : null,
+        };
+      });
+  }
+
+  async searchBreedIds(snapshotId: string, query: string): Promise<string[]> {
+    const breeds = await this.loadBreeds(snapshotId);
+    return breeds.filter((b) => matchesSearchFallback(b, query)).map((b) => b.id);
+  }
+
+  async stageSnapshot(input: {
+    snapshot: DatasetSnapshot;
+    breeds: Breed[];
+    groups: BreedGroup[];
+  }): Promise<void> {
+    this.snapshots.set(input.snapshot.snapshotId, input);
+    await AsyncStorage.setItem(KEYS.snapshots, JSON.stringify(Array.from(this.snapshots.values())));
+  }
+
+  async activateSnapshot(snapshotId: string): Promise<void> {
+    const bundle = this.snapshots.get(snapshotId);
+    if (bundle) {
+      bundle.snapshot = { ...bundle.snapshot, status: 'ready', completedAt: Date.now() };
+      this.snapshots.set(snapshotId, bundle);
+      await AsyncStorage.setItem(
+        KEYS.snapshots,
+        JSON.stringify(Array.from(this.snapshots.values())),
+      );
+    }
+    this.activeSnapshotId = snapshotId;
+    await AsyncStorage.setItem(KEYS.activeSnapshot, JSON.stringify(snapshotId));
+  }
+
+  async markSnapshotStatus(
+    snapshotId: string,
+    status: DatasetSnapshot['status'],
+    validationStatus: DatasetSnapshot['validationStatus'],
+  ): Promise<void> {
+    const bundle = this.snapshots.get(snapshotId);
+    if (!bundle) return;
+    bundle.snapshot = {
+      ...bundle.snapshot,
+      status,
+      validationStatus,
+      completedAt: Date.now(),
+    };
+    await AsyncStorage.setItem(KEYS.snapshots, JSON.stringify(Array.from(this.snapshots.values())));
+  }
+
+  async cleanupSnapshots(keepSnapshotId: string): Promise<void> {
+    for (const key of Array.from(this.snapshots.keys())) {
+      if (key !== keepSnapshotId) this.snapshots.delete(key);
+    }
+    await AsyncStorage.setItem(KEYS.snapshots, JSON.stringify(Array.from(this.snapshots.values())));
+  }
+
+  async upsertBreedDetail(snapshotId: string, breed: Breed): Promise<void> {
+    const bundle = this.snapshots.get(snapshotId);
+    if (!bundle) return;
+    const idx = bundle.breeds.findIndex((b) => b.id === breed.id);
+    if (idx >= 0) bundle.breeds[idx] = breed;
+    else bundle.breeds.push(breed);
+    await AsyncStorage.setItem(KEYS.snapshots, JSON.stringify(Array.from(this.snapshots.values())));
+  }
 
   async loadSyncMetadata(): Promise<SyncMetadataInfo> {
-    const meta = safeJsonParse<Partial<SyncMetadataInfo>>(await AsyncStorage.getItem(KEYS.syncMeta));
+    const meta = safeJsonParse<Partial<SyncMetadataInfo>>(
+      await AsyncStorage.getItem(KEYS.syncMeta),
+    );
+    const active = this.activeSnapshotId ? this.snapshots.get(this.activeSnapshotId) : undefined;
     return {
       lastSuccessfulSyncAt: meta?.lastSuccessfulSyncAt ?? null,
       lastAttemptAt: meta?.lastAttemptAt ?? null,
-      lastSyncStatus: (meta?.lastSyncStatus as SyncMetadataInfo['lastSyncStatus']) ?? null,
+      lastSyncStatus: meta?.lastSyncStatus ?? null,
       lastError: meta?.lastError ?? null,
-      totalBreeds: meta?.totalBreeds ?? this.breeds.size,
-      totalGroups: meta?.totalGroups ?? this.groups.length,
+      activeSnapshotId: meta?.activeSnapshotId ?? this.activeSnapshotId,
+      totalBreeds: meta?.totalBreeds ?? active?.breeds.length ?? 0,
+      totalGroups: meta?.totalGroups ?? active?.groups.length ?? 0,
+      schemaVersion: CURRENT_SCHEMA_VERSION,
     };
   }
 
@@ -84,35 +204,51 @@ export class WebStorageAdapter implements PersistenceAdapter {
   }
 
   async createRun(run: SyncRunRow): Promise<void> {
-    await AsyncStorage.setItem(KEYS.syncRun, JSON.stringify(run));
+    const runs = safeJsonParse<SyncRunRow[]>(await AsyncStorage.getItem(KEYS.syncRuns)) ?? [];
+    runs.unshift(run);
+    await AsyncStorage.setItem(KEYS.syncRuns, JSON.stringify(runs.slice(0, 20)));
   }
 
-  async updateRunProgress(runId: string, update: { receivedBreeds?: number; completedPages?: number; status?: SyncRunRow['status']; completedAt?: number }): Promise<void> {
-    const run = safeJsonParse<SyncRunRow>(await AsyncStorage.getItem(KEYS.syncRun));
-    if (run && run.runId === runId) {
-      await AsyncStorage.setItem(KEYS.syncRun, JSON.stringify({ ...run, ...update }));
+  async updateRunProgress(
+    runId: string,
+    update: Partial<
+      Pick<
+        SyncRunRow,
+        | 'receivedBreeds'
+        | 'completedPages'
+        | 'expectedPages'
+        | 'expectedBreeds'
+        | 'completeDetails'
+        | 'status'
+        | 'completedAt'
+        | 'errorMessage'
+      >
+    >,
+  ): Promise<void> {
+    const runs = safeJsonParse<SyncRunRow[]>(await AsyncStorage.getItem(KEYS.syncRuns)) ?? [];
+    const idx = runs.findIndex((r) => r.runId === runId);
+    if (idx >= 0 && runs[idx]) {
+      runs[idx] = { ...runs[idx], ...update };
+      await AsyncStorage.setItem(KEYS.syncRuns, JSON.stringify(runs));
     }
   }
 
-  async findStaleRun(): Promise<SyncRunRow | null> {
-    const run = safeJsonParse<SyncRunRow>(await AsyncStorage.getItem(KEYS.syncRun));
-    if (run && run.status === 'in_progress') {
-      return run;
-    }
-    return null;
+  async findStaleRuns(): Promise<SyncRunRow[]> {
+    const runs = safeJsonParse<SyncRunRow[]>(await AsyncStorage.getItem(KEYS.syncRuns)) ?? [];
+    return runs.filter((r) => r.status === 'in_progress');
   }
 
   async getFavoriteIds(): Promise<string[]> {
-    return Array.from(this.favorites);
+    return [...this.favorites];
   }
 
   async setFavorite(breedId: string, favorite: boolean): Promise<void> {
     if (favorite) {
-      this.favorites.add(breedId);
+      this.favorites = [breedId, ...this.favorites.filter((id) => id !== breedId)];
     } else {
-      this.favorites.delete(breedId);
+      this.favorites = this.favorites.filter((id) => id !== breedId);
     }
-    await AsyncStorage.setItem(KEYS.favorites, JSON.stringify(Array.from(this.favorites)));
+    await AsyncStorage.setItem(KEYS.favorites, JSON.stringify(this.favorites));
   }
 
   async addRecentlyViewed(breedId: string): Promise<void> {
@@ -124,17 +260,67 @@ export class WebStorageAdapter implements PersistenceAdapter {
     return this.recent.slice(0, limit);
   }
 
-  async estimateSizeBytes(): Promise<number> {
-    const raw = await AsyncStorage.getItem(KEYS.breeds);
+  async upsertImageCache(record: CachedImageRecord): Promise<void> {
+    this.imageCache.set(record.imageUrl, record);
+    await AsyncStorage.setItem(
+      KEYS.imageCache,
+      JSON.stringify(Array.from(this.imageCache.values())),
+    );
+  }
+
+  async getCachedImage(imageUrl: string): Promise<CachedImageRecord | null> {
+    return this.imageCache.get(imageUrl) ?? null;
+  }
+
+  async touchCachedImage(imageUrl: string, timestamp: number): Promise<void> {
+    const rec = this.imageCache.get(imageUrl);
+    if (rec) {
+      rec.lastAccessedAt = timestamp;
+      await AsyncStorage.setItem(
+        KEYS.imageCache,
+        JSON.stringify(Array.from(this.imageCache.values())),
+      );
+    }
+  }
+
+  async listCachedImagesOldestFirst(): Promise<CachedImageRecord[]> {
+    return Array.from(this.imageCache.values())
+      .filter((r) => r.downloadStatus === 'cached')
+      .sort((a, b) => a.lastAccessedAt - b.lastAccessedAt);
+  }
+
+  async deleteCachedImageRecords(urls: string[]): Promise<void> {
+    for (const u of urls) this.imageCache.delete(u);
+    await AsyncStorage.setItem(
+      KEYS.imageCache,
+      JSON.stringify(Array.from(this.imageCache.values())),
+    );
+  }
+
+  async getTotalCachedImageBytes(): Promise<number> {
+    let total = 0;
+    for (const rec of this.imageCache.values()) {
+      if (rec.downloadStatus === 'cached') total += rec.fileSizeBytes;
+    }
+    return total;
+  }
+
+  async clearImageCacheRecords(): Promise<void> {
+    this.imageCache.clear();
+    await AsyncStorage.removeItem(KEYS.imageCache);
+  }
+
+  async estimateDatabaseSizeBytes(): Promise<number> {
+    const raw = await AsyncStorage.getItem(KEYS.snapshots);
     return raw ? raw.length * 2 : 0;
   }
 
   async clearAllData(): Promise<void> {
     await AsyncStorage.multiRemove(Object.values(KEYS));
-    this.snapshotId = null;
-    this.breeds.clear();
-    this.groups = [];
-    this.favorites.clear();
+    this.activeSnapshotId = null;
+    this.snapshots.clear();
+    this.favorites = [];
     this.recent = [];
+    this.imageCache.clear();
   }
 }

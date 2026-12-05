@@ -42,10 +42,4 @@ export type SpacingToken =
   | 'space20';
 
 export type RadiusToken =
-  | 'radiusXS'
-  | 'radiusSM'
-  | 'radiusMD'
-  | 'radiusLG'
-  | 'radiusXL'
-  | 'radius2XL'
-  | 'radiusFull';
+  'radiusXS' | 'radiusSM' | 'radiusMD' | 'radiusLG' | 'radiusXL' | 'radius2XL' | 'radiusFull';

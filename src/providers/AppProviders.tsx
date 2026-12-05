@@ -1,92 +1,43 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
-import { ThemeContext } from '@/theme/ThemeProvider';
-import { lightTheme, darkTheme } from '@/theme';
-import type { Theme } from '@/theme/theme.types';
-import { loadThemePreference, useThemeStore } from '@/store/useThemeStore';
+import { CustomAlertOverlay } from '@/components/feedback/CustomAlert';
+import { ErrorBoundary } from '@/components/feedback/ErrorBoundary';
+import { ToastOverlay } from '@/components/feedback/Toast';
+import React from 'react';
+import { StyleSheet } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { DatabaseProvider } from './DatabaseProvider';
+import { NetworkProvider } from './NetworkProvider';
+import { QueryProvider } from './QueryProvider';
+import { ThemeProvider } from './ThemeProvider';
 
-interface DatabaseContextValue {
-  repository: BreedRepositoryImpl | null;
-  syncService: SyncService | null;
-  ready: boolean;
-  error: string | null;
-}
-
-const DatabaseContext = createContext<DatabaseContextValue>({
-  repository: null,
-  syncService: null,
-  ready: false,
-  error: null,
-});
-
-export function useDatabase() {
-  return useContext(DatabaseContext);
-}
+export { useDatabase } from './DatabaseProvider';
+export { useNetwork } from './NetworkProvider';
+export { queryClient, queryKeys } from './QueryProvider';
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
-  const scheme = useColorScheme();
-  const preference = useThemeStore((s) => s.preference);
-  const [themePrefLoaded, setThemePrefLoaded] = useState(false);
-  const [dbState, setDbState] = useState<{
-    repository: BreedRepositoryImpl | null;
-    syncService: SyncService | null;
-    ready: boolean;
-    error: string | null;
-  }>({ repository: null, syncService: null, ready: false, error: null });
-
-  useEffect(() => {
-    void loadThemePreference().then((pref) => {
-      useThemeStore.getState().setPreferenceSilently?.(pref);
-      setThemePrefLoaded(true);
-    });
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const { createPersistenceAdapter } = await import('@/database/database');
-        const adapter = createPersistenceAdapter();
-        const repository = new BreedRepositoryImpl(adapter);
-        await repository.init();
-        const { SyncService } = await import('@/services/sync/SyncService');
-        const syncService = new SyncService(repository);
-        if (!cancelled) {
-          setDbState({ repository, syncService, ready: true, error: null });
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setDbState({
-            repository: null,
-            syncService: null,
-            ready: true,
-            error: error instanceof Error ? error.message : 'Failed to initialize local storage',
-          });
-        }
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const theme: Theme = useMemo(() => {
-    const resolved = preference === 'system' ? scheme ?? 'light' : preference;
-    return resolved === 'dark' ? darkTheme : lightTheme;
-  }, [preference, scheme]);
-
-  const dbValue = useMemo(() => dbState, [dbState]);
-
-  if (!themePrefLoaded) {
-    return null;
-  }
-
   return (
-    <ThemeContext.Provider value={theme}>
-      <DatabaseContext.Provider value={dbValue}>{children}</DatabaseContext.Provider>
-    </ThemeContext.Provider>
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <ThemeProvider>
+          <ErrorBoundary>
+            <DatabaseProvider>
+              <QueryProvider>
+                <NetworkProvider>
+                  {children}
+                  <ToastOverlay />
+                  <CustomAlertOverlay />
+                </NetworkProvider>
+              </QueryProvider>
+            </DatabaseProvider>
+          </ErrorBoundary>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
-import { BreedRepositoryImpl } from '@/database/repositories/BreedRepositoryImpl';
-import { SyncService } from '@/services/sync/SyncService';
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+  },
+});

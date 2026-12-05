@@ -75,6 +75,7 @@ export interface Breed {
   traits: BreedTraits;
   images: BreedImage[];
   sources: BreedSource[];
+  detailComplete: boolean;
 }
 
 export interface BreedGroup {
@@ -82,14 +83,9 @@ export interface BreedGroup {
   name: string;
 }
 
-export interface BreedCardModel {
-  id: string;
-  name: string;
-  groupId: string | null;
-  thumbUrl: string | null;
-  sizeLabel: SizeBucket | 'unknown';
-  minLife: number | null;
-  maxLife: number | null;
+export interface BreedGroupSummary extends BreedGroup {
+  breedCount: number;
+  coverImageUrl: string | null;
 }
 
 export type SizeBucket = 'small' | 'medium' | 'large' | 'giant';
@@ -98,10 +94,32 @@ export type CoatOption = 'short' | 'medium' | 'long' | 'wire';
 
 export type HypoallergenicFilter = 'any' | 'yes' | 'no';
 
+export type SortOption = 'name' | 'life' | 'weight';
+
+export type ViewMode = 'grid' | 'list';
+
+export interface BreedCardModel {
+  id: string;
+  name: string;
+  groupId: string | null;
+  thumbUrl: string | null;
+  localThumbPath: string | null;
+  sizeLabel: SizeBucket | 'unknown';
+  weightMidpointKg: number | null;
+  minLife: number | null;
+  maxLife: number | null;
+  hypoallergenic: boolean | null;
+  coatLength: string | null;
+  coatType: string | null;
+}
+
 export interface TraitThresholds {
   goodWithChildren: number | null;
   goodWithDogs: number | null;
   goodWithStrangers: number | null;
+  apartmentFriendly: number | null;
+  energy: number | null;
+  maxShedding: number | null;
 }
 
 export interface BreedFilters {
@@ -112,13 +130,13 @@ export interface BreedFilters {
   traitThresholds: TraitThresholds;
 }
 
-export type SortOption = 'name' | 'life' | 'weight';
-
 export type SyncStatus =
   | 'idle'
   | 'checking'
   | 'downloading'
   | 'validating'
+  | 'enriching'
+  | 'committing'
   | 'completed'
   | 'failed'
   | 'offline'
@@ -132,6 +150,8 @@ export interface SyncProgress {
   expectedGroups: number | null;
   currentPage: number;
   totalPages: number | null;
+  enrichedBreeds: number;
+  totalToEnrich: number;
   message: string | null;
   error: string | null;
 }
@@ -141,6 +161,32 @@ export interface SyncMetadataInfo {
   lastAttemptAt: number | null;
   lastSyncStatus: SyncStatus | null;
   lastError: string | null;
+  activeSnapshotId: string | null;
   totalBreeds: number;
   totalGroups: number;
+  schemaVersion: number;
+}
+
+export interface DatasetSnapshot {
+  snapshotId: string;
+  createdAt: number;
+  completedAt: number | null;
+  totalExpectedRecords: number | null;
+  totalReceivedRecords: number;
+  totalCompleteDetails: number;
+  totalGroups: number;
+  status: 'staging' | 'ready' | 'failed' | 'abandoned';
+  validationStatus: 'pending' | 'valid' | 'partial' | 'invalid';
+}
+
+export type ImageVariant = 'thumb' | 'medium' | 'large' | 'original';
+
+export interface CachedImageRecord {
+  imageUrl: string;
+  localPath: string;
+  variant: ImageVariant;
+  fileSizeBytes: number;
+  cachedAt: number;
+  lastAccessedAt: number;
+  downloadStatus: 'cached' | 'failed' | 'pending';
 }

@@ -64,7 +64,7 @@ export const typography = {
     fontSize: 10,
     lineHeight: 14,
     textTransform: 'uppercase' as TextStyle['textTransform'],
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
   },
   button: {
     fontFamily: fontFamilies.bodyBold,

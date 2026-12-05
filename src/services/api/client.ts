@@ -5,43 +5,45 @@ const DEFAULT_TIMEOUT_MS = 15000;
 const MAX_RETRIES = 3;
 const BASE_BACKOFF_MS = 800;
 
-interface RequestOptions {
+export interface RequestOptions {
   timeoutMs?: number;
   maxRetries?: number;
   signal?: AbortSignal;
 }
 
-function backoffDelay(attempt: number, retryAfterMs?: number): number {
-  if (retryAfterMs !== undefined) {
+export function computeBackoffDelay(attempt: number, retryAfterMs?: number): number {
+  if (retryAfterMs !== undefined && retryAfterMs >= 0) {
     return retryAfterMs;
   }
   const exponential = BASE_BACKOFF_MS * Math.pow(2, attempt);
-  const jitter = Math.random() * exponential * 0.3;
-  return exponential + jitter;
+  const jitter = Math.random() * exponential * 0.25;
+  return Math.round(exponential + jitter);
 }
 
-function delay(ms: number, signal?: AbortSignal): Promise<void> {
+function waitWithAbort(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    const timer = setTimeout(resolve, ms);
-    if (signal) {
-      const onAbort = () => {
-        clearTimeout(timer);
-        reject(new ApiError('cancelled', 'Request cancelled'));
-      };
-      if (signal.aborted) {
-        clearTimeout(timer);
-        reject(new ApiError('cancelled', 'Request cancelled'));
-        return;
-      }
-      signal.addEventListener('abort', onAbort, { once: true });
+    if (signal?.aborted) {
+      reject(new ApiError('cancelled', 'Request cancelled'));
+      return;
     }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new ApiError('cancelled', 'Request cancelled'));
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
 }
 
-async function parseErrorBody(response: Response): Promise<string | undefined> {
+async function parseErrorDetail(response: Response): Promise<string | undefined> {
   try {
-    const body = (await response.json()) as { errors?: Array<{ detail?: string }> };
-    return body.errors?.[0]?.detail;
+    const raw = await response.text();
+    if (!raw || raw.trim().length === 0) return undefined;
+    const parsed = JSON.parse(raw) as { errors?: { detail?: string; title?: string }[] };
+    return parsed.errors?.[0]?.detail ?? parsed.errors?.[0]?.title;
   } catch {
     return undefined;
   }
@@ -57,8 +59,16 @@ export async function fetchJson<TSchema extends z.ZodTypeAny>(
 
   let lastError: unknown;
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (options?.signal?.aborted) {
+      throw new ApiError('cancelled', 'Request cancelled');
+    }
+
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
     const onOuterAbort = () => controller.abort();
     options?.signal?.addEventListener('abort', onOuterAbort, { once: true });
 
@@ -69,17 +79,19 @@ export async function fetchJson<TSchema extends z.ZodTypeAny>(
       });
 
       if (!response.ok) {
-        const detail = await parseErrorBody(response);
+        const detail = await parseErrorDetail(response);
         if (response.status === 429) {
           const retryAfterHeader = response.headers.get('retry-after');
           const retryAfterSeconds = retryAfterHeader ? Number(retryAfterHeader) : NaN;
-          throw new ApiError('rate_limited', 'API rate limit reached', {
+          throw new ApiError('rate_limited', detail ?? 'API rate limit reached', {
             status: 429,
             retryAfterMs: Number.isFinite(retryAfterSeconds) ? retryAfterSeconds * 1000 : undefined,
           });
         }
         if (response.status >= 500) {
-          throw new ApiError('server', `Server error ${response.status}`, { status: response.status });
+          throw new ApiError('server', detail ?? `Server error ${response.status}`, {
+            status: response.status,
+          });
         }
         throw new ApiError('http', detail ?? `HTTP error ${response.status}`, {
           status: response.status,
@@ -87,9 +99,14 @@ export async function fetchJson<TSchema extends z.ZodTypeAny>(
         });
       }
 
+      const rawText = await response.text();
+      if (!rawText || rawText.trim().length === 0) {
+        throw new ApiError('invalid_json', 'Response body was empty', { retryable: false });
+      }
+
       let bodyJson: unknown;
       try {
-        bodyJson = await response.json();
+        bodyJson = JSON.parse(rawText) as unknown;
       } catch {
         throw new ApiError('invalid_json', 'Response was not valid JSON', { retryable: false });
       }
@@ -102,20 +119,26 @@ export async function fetchJson<TSchema extends z.ZodTypeAny>(
       }
       return parsed.data;
     } catch (error) {
-      lastError = error;
-      if (error instanceof ApiError && error.kind === 'cancelled') {
-        throw error;
+      if (options?.signal?.aborted) {
+        throw new ApiError('cancelled', 'Request cancelled');
       }
-      if (error instanceof DOMException && error.name === 'AbortError') {
+      if (timedOut || (error instanceof DOMException && error.name === 'AbortError')) {
         lastError = new ApiError('timeout', 'Request timed out');
+      } else {
+        lastError = error;
       }
-      const retryable = error instanceof ApiError ? error.retryable : true;
+
+      if (lastError instanceof ApiError && lastError.kind === 'cancelled') {
+        throw lastError;
+      }
+
+      const retryable = lastError instanceof ApiError ? lastError.retryable : true;
       if (!retryable || attempt === maxRetries) {
         break;
       }
-      const retryAfter =
-        error instanceof ApiError ? error.retryAfterMs : undefined;
-      await delay(backoffDelay(attempt, retryAfter), options?.signal);
+
+      const retryAfter = lastError instanceof ApiError ? lastError.retryAfterMs : undefined;
+      await waitWithAbort(computeBackoffDelay(attempt, retryAfter), options?.signal);
     } finally {
       clearTimeout(timeout);
       options?.signal?.removeEventListener('abort', onOuterAbort);

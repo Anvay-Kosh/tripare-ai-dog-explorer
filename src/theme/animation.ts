@@ -1,3 +1,5 @@
+import { Easing } from 'react-native-reanimated';
+
 export const duration = {
   instant: 100,
   micro: 150,
@@ -9,9 +11,22 @@ export const duration = {
 } as const;
 
 export const easing = {
-  easeIn: 'ease-in',
-  easeOut: 'ease-out',
-  easeInOut: 'ease-in-out',
+  easeIn: Easing.in(Easing.cubic),
+  easeOut: Easing.out(Easing.cubic),
+  easeInOut: Easing.inOut(Easing.cubic),
+} as const;
+
+export const springs = {
+  responsiveSpring: {
+    damping: 20,
+    stiffness: 260,
+    mass: 0.9,
+  },
+  gentleSpring: {
+    damping: 24,
+    stiffness: 180,
+    mass: 1,
+  },
 } as const;
 
 export const cardPress = {
@@ -20,6 +35,6 @@ export const cardPress = {
 } as const;
 
 export const favoritePulse = {
-  scale: 1.25,
+  scale: 1.2,
   duration: duration.micro,
 } as const;

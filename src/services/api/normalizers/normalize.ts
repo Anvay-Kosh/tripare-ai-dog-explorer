@@ -1,19 +1,26 @@
-import type { z } from 'zod';
 import type {
   Breed,
   BreedGroup,
-  BreedTraits,
-  BreedMeasurements,
   BreedImage,
+  BreedMeasurements,
+  BreedTraits,
 } from '@/domain/entities/types';
-import type {
-  breedsPageSchema,
-  groupsPageSchema,
-} from '@/services/api/schemas/apiSchemas';
+import type { breedsPageSchema, groupsPageSchema } from '@/services/api/schemas/apiSchemas';
+import type { z } from 'zod';
 
 export type BreedsPageDto = z.infer<typeof breedsPageSchema>;
 export type GroupsPageDto = z.infer<typeof groupsPageSchema>;
 export type BreedResourceDto = BreedsPageDto['data'][number];
+
+export function hasCompleteBreedDetail(dto: BreedResourceDto): boolean {
+  const a = dto.attributes;
+  return (
+    typeof a.name === 'string' &&
+    a.name.trim().length > 0 &&
+    a.description !== null &&
+    Array.isArray(a.images)
+  );
+}
 
 export function normalizeBreed(dto: BreedResourceDto): Breed {
   const a = dto.attributes;
@@ -61,6 +68,8 @@ export function normalizeBreed(dto: BreedResourceDto): Breed {
     sortOrder: index,
   }));
 
+  const groupId = dto.relationships?.group?.data?.id ?? null;
+
   return {
     id: dto.id,
     name: a.name,
@@ -68,7 +77,7 @@ export function normalizeBreed(dto: BreedResourceDto): Breed {
     hypoallergenic: a.hypoallergenic,
     otherNames: a.other_names,
     recognizedBy: a.recognized_by,
-    groupId: null,
+    groupId,
     measurements,
     origin: {
       country: a.origin.country,
@@ -82,7 +91,10 @@ export function normalizeBreed(dto: BreedResourceDto): Breed {
     },
     traits,
     images,
-    sources: a.sources.map((s) => ({ title: s.title, url: s.url })),
+    sources: a.sources
+      .filter((s) => s.url.trim().length > 0 || s.title.trim().length > 0)
+      .map((s) => ({ title: s.title, url: s.url })),
+    detailComplete: hasCompleteBreedDetail(dto),
   };
 }
 

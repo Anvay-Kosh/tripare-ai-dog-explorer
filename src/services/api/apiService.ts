@@ -1,27 +1,40 @@
+import type { Breed, BreedGroup } from '@/domain/entities/types';
 import { fetchJson } from './client';
 import { endpoints } from './endpoints';
-import { breedsPageSchema, groupsPageSchema, singleBreedResourceSchema } from './schemas/apiSchemas';
 import { normalizeBreed, normalizeGroup } from './normalizers/normalize';
-import type { Breed, BreedGroup } from '@/domain/entities/types';
-import { ApiError } from './errors';
-
-export interface BreedsFetchResult {
-  breeds: Breed[];
-  totalPages: number | null;
-  totalRecords: number | null;
-}
+import type { PaginatedBreedPage } from './pagination';
+import {
+  breedsPageSchema,
+  groupsPageSchema,
+  singleBreedResponseSchema,
+} from './schemas/apiSchemas';
 
 export async function fetchBreedsPage(
   page: number,
   signal?: AbortSignal,
-): Promise<BreedsFetchResult & { nextPage: number | null }> {
+): Promise<PaginatedBreedPage> {
   const dto = await fetchJson(endpoints.breeds(page), breedsPageSchema, { signal });
   const breeds = dto.data.map(normalizeBreed);
+  const pagination = dto.meta.pagination;
+
+  let nextPage = pagination.next;
+  if (nextPage === null && dto.links?.next) {
+    const match = /page\[number\]=(\d+)/.exec(dto.links.next);
+    if (match?.[1]) {
+      const parsed = Number(match[1]);
+      if (Number.isFinite(parsed) && parsed > pagination.current) {
+        nextPage = parsed;
+      }
+    }
+  }
+
   return {
     breeds,
-    nextPage: dto.meta.pagination.next,
-    totalPages: dto.meta.pagination.last,
-    totalRecords: dto.meta.pagination.records,
+    currentPage: pagination.current,
+    nextPage,
+    totalPages: pagination.last,
+    totalRecords: pagination.records,
+    hasNextLink: Boolean(dto.links?.next),
   };
 }
 
@@ -30,15 +43,9 @@ export async function fetchAllGroups(signal?: AbortSignal): Promise<BreedGroup[]
   return dto.data.map(normalizeGroup);
 }
 
-export async function fetchBreedDetail(
-  id: string,
-  signal?: AbortSignal,
-): Promise<Breed> {
-  const breed = await fetchJson(endpoints.breedDetail(id), singleBreedResourceSchema, {
+export async function fetchBreedDetail(id: string, signal?: AbortSignal): Promise<Breed> {
+  const dto = await fetchJson(endpoints.breedDetail(id), singleBreedResponseSchema, {
     signal,
   });
-  if (!breed) {
-    throw new ApiError('http', 'Breed not found', { status: 404, retryable: false });
-  }
-  return normalizeBreed(breed);
+  return normalizeBreed(dto.data);
 }

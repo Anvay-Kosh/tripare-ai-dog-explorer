@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { Theme } from './theme.types';
 import { lightTheme } from './lightTheme';
+import type { Theme } from './theme.types';
 
 export const ThemeContext = createContext<Theme>(lightTheme);
 

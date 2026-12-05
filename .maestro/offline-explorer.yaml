@@ -1,0 +1,54 @@
+appId: com.amit.tripare
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'Find your kind of companion.'
+- extendedWaitUntil:
+    visible: 'Breed groups'
+    timeout: 35000
+- tapOn: 'Discover tab'
+- assertVisible: 'Discover breeds'
+- assertVisible: 'Grouped'
+- tapOn:
+    id: 'discover-search-input'
+- inputText: 'Affen'
+- assertVisible: 'Affenpinscher'
+- tapOn: 'Clear input'
+- tapOn:
+    id: 'open-filters-button'
+- assertVisible: 'Refine your search'
+- tapOn: 'Small (<10 kg)'
+- tapOn: 'Wire'
+- tapOn:
+    text: 'Show results.*'
+- tapOn: 'Open Affenpinscher details'
+- assertVisible: 'Overview'
+- assertVisible: 'At a glance'
+- tapOn: 'Traits tab'
+- assertVisible: 'Lifestyle'
+- assertVisible: 'Daily exercise'
+- tapOn: 'Gallery tab'
+- tapOn:
+    text: 'Open Affenpinscher photo 1.*'
+- assertVisible: 'Credits'
+- tapOn: 'Credits'
+- assertVisible: 'Image attribution'
+- tapOn: 'Close Image attribution'
+- tapOn: 'Close gallery'
+- tapOn: 'Add Affenpinscher to favorites'
+- tapOn: 'Go back'
+- tapOn: 'Favorites tab'
+- assertVisible: 'Affenpinscher'
+- toggleAirplaneMode
+- stopApp
+- launchApp
+- assertVisible: "You're offline. Showing saved breeds."
+- tapOn: 'Discover tab'
+- assertVisible: "You're offline. Showing saved breeds."
+- tapOn:
+    id: 'discover-search-input'
+- inputText: 'Monkey Terrier'
+- assertVisible: 'Affenpinscher'
+- tapOn: 'Open Affenpinscher details'
+- assertVisible: 'Overview'
+- toggleAirplaneMode

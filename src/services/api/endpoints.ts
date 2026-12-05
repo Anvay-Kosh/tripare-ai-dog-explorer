@@ -1,4 +1,9 @@
-export const API_BASE_URL = 'https://dogapi.dog/api/v2';
+const rawBaseUrl = process.env.EXPO_PUBLIC_DOG_API_BASE_URL?.trim();
+
+export const API_BASE_URL =
+  rawBaseUrl && rawBaseUrl.length > 0
+    ? rawBaseUrl.replace(/\/+$/, '')
+    : 'https://dogapi.dog/api/v2';
 
 export const PAGE_SIZE = 48;
 

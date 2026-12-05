@@ -1,14 +1,28 @@
 {
   "expo": {
-    "name": "bolt-expo-nativewind",
-    "slug": "bolt-expo-nativewind",
+    "name": "Tripare",
+    "slug": "tripare-ai-dog-explorer",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "myapp",
-    "userInterfaceStyle": "automatic",
+    "scheme": "tripare",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#F7F5EF",
+    "splash": {
+      "image": "./assets/branding/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F7F5EF"
+    },
     "ios": {
+      "bundleIdentifier": "com.amit.tripare",
       "supportsTablet": true
+    },
+    "android": {
+      "package": "com.amit.tripare",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#F7F5EF"
+      }
     },
     "web": {
       "bundler": "metro",
@@ -17,11 +31,38 @@
     },
     "plugins": [
       "expo-router",
-      "expo-font",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/Manrope-Regular.ttf",
+            "./assets/fonts/Manrope-Medium.ttf",
+            "./assets/fonts/Manrope-SemiBold.ttf",
+            "./assets/fonts/Manrope-Bold.ttf",
+            "./assets/fonts/Manrope-ExtraBold.ttf",
+            "./assets/fonts/DM-Sans-Regular.ttf",
+            "./assets/fonts/DM-Sans-Medium.ttf",
+            "./assets/fonts/DM-Sans-SemiBold.ttf",
+            "./assets/fonts/DM-Sans-Bold.ttf"
+          ]
+        }
+      ],
       "expo-web-browser",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#F7F5EF",
+          "image": "./assets/branding/splash.png",
+          "imageWidth": 180
+        }
+      ],
       "expo-status-bar",
-      "expo-sqlite",
+      [
+        "expo-sqlite",
+        {
+          "enableFTS": true
+        }
+      ],
       "expo-image"
     ],
     "experiments": {

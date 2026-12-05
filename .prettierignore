@@ -1,0 +1,12 @@
+node_modules/
+.expo/
+dist/
+android/
+ios/
+pnpm-lock.yaml
+.DS_Store
+*.hbc
+*.apk
+*.aab
+docs/screenshots/
+*.zip
