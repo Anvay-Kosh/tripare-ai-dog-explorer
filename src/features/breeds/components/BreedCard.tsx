@@ -148,9 +148,15 @@ export const BreedCard = BreedGridCard;
 
 export function BreedGroupHeader({ title, count }: { title: string; count: number }) {
   return (
-    <View style={styles.groupHeader}>
-      <AppText variant="heading4">{title}</AppText>
-      <AppText variant="caption" color={(t) => t.colors.textSecondary}>
+    <View style={styles.groupHeader} accessibilityRole="header">
+      <AppText variant="heading4" accessibilityRole="header">
+        {title}
+      </AppText>
+      <AppText
+        variant="caption"
+        color={(t) => t.colors.textSecondary}
+        accessibilityLabel={`${count} ${count === 1 ? 'breed' : 'breeds'}`}
+      >
         {count} {count === 1 ? 'breed' : 'breeds'}
       </AppText>
     </View>

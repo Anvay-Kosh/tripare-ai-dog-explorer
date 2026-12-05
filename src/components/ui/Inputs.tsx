@@ -96,14 +96,21 @@ export interface ChipProps {
   selected: boolean;
   onPress: () => void;
   disabled?: boolean;
+  accessibilityLabel?: string;
 }
 
-export function SelectionChip({ label, selected, onPress, disabled = false }: ChipProps) {
+export function SelectionChip({
+  label,
+  selected,
+  onPress,
+  disabled = false,
+  accessibilityLabel,
+}: ChipProps) {
   const theme = useTheme();
   return (
     <PressableScale
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ selected, disabled }}
       onPress={onPress}
       disabled={disabled}

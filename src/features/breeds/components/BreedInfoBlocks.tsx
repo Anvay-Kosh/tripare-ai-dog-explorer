@@ -6,7 +6,12 @@ import { StyleSheet, View } from 'react-native';
 
 function InfoRow({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.row}>
+    <View
+      style={styles.row}
+      accessible
+      accessibilityRole="text"
+      accessibilityLabel={`${label}: ${value}`}
+    >
       <AppText variant="bodySmall" color={(t) => t.colors.textSecondary}>
         {label}
       </AppText>

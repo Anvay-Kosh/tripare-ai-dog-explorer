@@ -1,13 +1,12 @@
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
-import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/spacing';
-import { radius } from '@/theme/radius';
-import { AppIcon } from '@/theme/icons';
-import { AppText } from '@/components/ui/Text';
-import { Surface } from '@/components/ui/Surface';
 import { AppButton, Badge } from '@/components/ui/Button';
+import { Surface } from '@/components/ui/Surface';
+import { AppText } from '@/components/ui/Text';
 import type { SyncProgress } from '@/domain/entities/types';
+import { useTheme } from '@/theme/ThemeProvider';
+import { AppIcon } from '@/theme/icons';
+import { radius } from '@/theme/radius';
+import { spacing } from '@/theme/spacing';
+import { StyleSheet, View } from 'react-native';
 
 export function formatRelativeTime(timestampMs: number | null): string {
   if (timestampMs === null) return 'Not synced yet';

@@ -191,6 +191,7 @@ export default function BreedDetailScreen() {
         </View>
 
         <View
+          accessibilityRole="tablist"
           style={[
             styles.tabRow,
             {

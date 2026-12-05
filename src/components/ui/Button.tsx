@@ -191,6 +191,8 @@ export function Badge({
 
   return (
     <View
+      accessible
+      accessibilityRole="text"
       accessibilityLabel={label}
       style={[
         styles.badge,

@@ -1,13 +1,12 @@
-import React from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '@/theme/ThemeProvider';
-import { spacing } from '@/theme/spacing';
-import { radius } from '@/theme/radius';
-import { elevation } from '@/theme/elevation';
-import { AppIcon } from '@/theme/icons';
 import { AppText } from '@/components/ui/Text';
 import { useRootStore } from '@/store/useRootStore';
+import { useTheme } from '@/theme/ThemeProvider';
+import { elevation } from '@/theme/elevation';
+import { AppIcon } from '@/theme/icons';
+import { radius } from '@/theme/radius';
+import { spacing } from '@/theme/spacing';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 export function ToastOverlay() {
   const toasts = useRootStore((s) => s.toasts);

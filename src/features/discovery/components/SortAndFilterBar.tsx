@@ -107,9 +107,20 @@ export function ActiveFilterSummary({ groups }: { groups: BreedGroupSummary[] })
       contentContainerStyle={styles.summaryRow}
     >
       {pills.map((pill) => (
-        <SelectionChip key={pill.key} label={`${pill.label} ×`} selected onPress={pill.onRemove} />
+        <SelectionChip
+          key={pill.key}
+          label={`${pill.label} ×`}
+          accessibilityLabel={`Remove ${pill.label} filter`}
+          selected
+          onPress={pill.onRemove}
+        />
       ))}
-      <SelectionChip label="Clear all" selected={false} onPress={() => resetFilters(true)} />
+      <SelectionChip
+        label="Clear all"
+        accessibilityLabel="Clear all active filters"
+        selected={false}
+        onPress={() => resetFilters(true)}
+      />
     </ScrollView>
   );
 }

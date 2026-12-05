@@ -319,7 +319,12 @@ export default function DiscoverScreen() {
             </AppText>
           </PressableScale>
 
-          <AppText variant="caption" color={(t) => t.colors.textSecondary} style={styles.countText}>
+          <AppText
+            variant="caption"
+            color={(t) => t.colors.textSecondary}
+            accessibilityLabel={`${results.length} matching breeds`}
+            style={styles.countText}
+          >
             {results.length}
           </AppText>
         </View>
