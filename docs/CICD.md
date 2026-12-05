@@ -50,7 +50,7 @@ For cloud builds using Expo Application Services (`eas.json` profiles `developme
 - [`.eas/workflows/ci-checks.yml`](../.eas/workflows/ci-checks.yml): Runs `typecheck`, `lint`, `format:check`, and `jest` before kicking off `android` (`preview` APK) and `ios` (`development` simulator) EAS builds.
 - [`.eas/workflows/release-builds.yml`](../.eas/workflows/release-builds.yml): Manual `workflow_dispatch` pipeline gated on quality checks to produce `preview` or `production` builds (`app-bundle` + iOS release).
 
-> *Note:* Running EAS Workflows on Expo servers requires linking an Expo project ID (`eas init`) and configuring EAS credentials / plan build minutes.
+> _Note:_ Running EAS Workflows on Expo servers requires linking an Expo project ID (`eas init`) and configuring EAS credentials / plan build minutes.
 
 ---
 
