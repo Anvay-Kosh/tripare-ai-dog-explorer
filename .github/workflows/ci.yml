@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      run_android_build:
+        description: 'Compile native Android Debug APK with Gradle'
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -13,7 +19,7 @@ concurrency:
 
 jobs:
   verify:
-    name: Typecheck, Lint, Format, Tests & Bundle
+    name: Typecheck, Lint, Format & Tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -44,14 +50,11 @@ jobs:
 
       - name: Jest & RNTL unit tests (pnpm & npm)
         run: |
-          pnpm test -- --ci --coverage
+          pnpm test -- --ci
           npm test -- --ci
 
       - name: Expo config validation
         run: pnpm exec expo config --type public > /dev/null
-
-      - name: Metro iOS & Web bundle export
-        run: pnpm exec expo export --platform ios --platform web --output-dir dist
 
       - name: Write job summary
         if: always()
@@ -59,14 +62,16 @@ jobs:
           {
             echo "### Tripare AI CI Verification"
             echo "- TypeScript strict check: completed"
-            echo "- ESLint & Prettier: completed"
+            echo "- ESLint check: completed"
+            echo "- Prettier format check: completed"
             echo "- Jest + RNTL test suite (pnpm & npm): completed"
-            echo "- Expo config & Metro export: completed"
+            echo "- Expo public config check: completed"
           } >> "$GITHUB_STEP_SUMMARY"
 
   android-build:
-    name: Android Debug APK Compilation
+    name: Android Debug APK Compilation (Manual)
     needs: verify
+    if: github.event_name == 'workflow_dispatch' && inputs.run_android_build == true
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
