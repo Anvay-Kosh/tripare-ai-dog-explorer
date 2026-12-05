@@ -6,12 +6,6 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      run_android_build:
-        description: 'Compile native Android Debug APK with Gradle'
-        required: false
-        default: false
-        type: boolean
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -50,11 +44,8 @@ jobs:
 
       - name: Jest & RNTL unit tests (pnpm & npm)
         run: |
-          pnpm test -- --ci
+          pnpm test --ci
           npm test -- --ci
-
-      - name: Expo config validation
-        run: pnpm exec expo config --type public > /dev/null
 
       - name: Write job summary
         if: always()
@@ -65,50 +56,4 @@ jobs:
             echo "- ESLint check: completed"
             echo "- Prettier format check: completed"
             echo "- Jest + RNTL test suite (pnpm & npm): completed"
-            echo "- Expo public config check: completed"
           } >> "$GITHUB_STEP_SUMMARY"
-
-  android-build:
-    name: Android Debug APK Compilation (Manual)
-    needs: verify
-    if: github.event_name == 'workflow_dispatch' && inputs.run_android_build == true
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 10
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: 'pnpm'
-
-      - name: Setup JDK 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: 'zulu'
-          java-version: '17'
-
-      - name: Configure preinstalled Android SDK & licenses
-        run: |
-          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
-          if [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
-            yes | "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
-          fi
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Generate Android native project
-        run: pnpm exec expo prebuild --platform android --no-install
-
-      - name: Compile Android Debug APK
-        working-directory: android
-        run: ./gradlew assembleDebug --no-daemon

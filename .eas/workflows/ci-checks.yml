@@ -21,7 +21,7 @@ jobs:
           pnpm typecheck
           pnpm lint
           pnpm format:check
-          pnpm test -- --ci
+          pnpm test --ci
 
   build_android_preview:
     name: Android Internal APK Build

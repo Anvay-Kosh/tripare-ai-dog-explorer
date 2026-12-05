@@ -4,23 +4,18 @@
 
 Tripare AI ships two secret-free GitHub Actions workflows under `.github/workflows/`:
 
-### A. Main Verification & Optional Native Build ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml))
+### A. Main Verification Workflow ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml))
 
-- **Triggers:** `push` to `main` or `develop`, `pull_request` targeting `main`, and `workflow_dispatch` (with optional `run_android_build: true`).
+- **Triggers:** `push` to `main` or `develop`, `pull_request` targeting `main`, and `workflow_dispatch`.
 - **Concurrency:** Supersedes in-progress runs on the same branch/PR (`cancel-in-progress: true`).
-- **Runner & Toolchain:** `ubuntu-latest`, Node.js `22`, `pnpm` `10` (plus JDK `17` & preinstalled Android SDK when native build is dispatched).
+- **Runner & Toolchain:** `ubuntu-latest`, Node.js `22`, `pnpm` `10`.
 - **Jobs:**
-  1. `verify` (runs on every push & PR, fast lightweight gate):
+  1. `verify` (lightweight quality & test gate — zero heavy bundling on GitHub Actions; native binaries are built via `.eas/workflows/` / Fastlane / CircleCI):
      - `pnpm install --frozen-lockfile`
      - `pnpm typecheck` (`tsc --noEmit`, strict mode)
      - `pnpm lint` (`eslint .`)
      - `pnpm format:check` (`prettier --check .`)
-     - `pnpm test -- --ci` and `npm test -- --ci`
-     - `pnpm exec expo config --type public > /dev/null`
-  2. `android-build` (runs on manual `workflow_dispatch` with `run_android_build: true`):
-     - Configures `ANDROID_HOME` and accepts SDK licenses non-interactively
-     - Runs `pnpm exec expo prebuild --platform android --no-install`
-     - Executes `./gradlew assembleDebug --no-daemon` to verify real native Android compilation without requiring release signing secrets.
+     - `pnpm test --ci` and `npm test -- --ci`
 
 ### B. Scheduled Live API Smoke Check ([`.github/workflows/live-api-smoke.yml`](../.github/workflows/live-api-smoke.yml))
 

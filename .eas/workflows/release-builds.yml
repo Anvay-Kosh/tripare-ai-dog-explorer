@@ -24,7 +24,7 @@ jobs:
           pnpm typecheck
           pnpm lint
           pnpm format:check
-          pnpm test -- --ci
+          pnpm test --ci
 
   build_android:
     name: Build Android Release Artifact
