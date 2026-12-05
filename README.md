@@ -299,21 +299,6 @@ tripare-ai-dog-explorer/
 
 ## 13. Environment Configuration & Attribution
 
-| Requirement / Question | Implementation Location | Summary & Verification |
-| :--- | :--- | :--- |
-| **How are 6 API pages merged safely?** | `src/services/api/pagination.ts`, `SyncOrchestrator.ts` | Follows `meta.pagination.next` with cycle guard + ID deduplication across all 283 breeds, stages into `snap-<timestamp>`, validates counts & group FKs, and swaps `active_dataset` atomically. |
-| **How does offline mode survive mid-sync crashes or partial failures?** | `SyncRecovery.ts`, `SyncOrchestrator.ts`, `SyncIndicators.tsx` | Incomplete `in_progress` syncs are marked `abandoned` on boot without touching `active_dataset` or `favorites`; failed refreshes retain cached SQLite data and display `SyncErrorBanner` with Retry. |
-| **How does background sync work when connectivity returns?** | `src/providers/NetworkProvider.tsx`, `src/app/_layout.tsx` | `NetworkProvider` tracks offline → online transitions (emitting accessible announcements) and refreshes stale (`> 24h`) or missing datasets via TanStack Query. |
-| **How are `"wire"` coats and sparse API `{}` fields handled?** | `src/domain/services/breedClassification.ts`, `apiSchemas.ts`, `normalize.ts` | Live API audit showed `"wire"` lives in `coat.type` (35 breeds) rather than `coat.length`, missing groups sit in `relationships.group.data.id`, and empty objects serialize as `{}`. All handled cleanly with Zod + domain guards. |
-| **How does the list stay fast despite rich breed payloads?** | `BreedCardModel`, `@shopify/flash-list`, `BreedCard.tsx` | `FlashList` renders flat 12-field `BreedCardModel` projections + ~20 KB WebP thumbnails; full traits/sources/`medium`/`large` images load only on `breed/[id]` and `gallery/[id]`. |
-| **Where do Traits (11 scores), Gallery & Attribution live?** | `src/app/breed/[id].tsx`, `BreedTraitIndicator.tsx`, `GalleryViewer.tsx`, `ImageAttributionSheet.tsx` | `Overview` shows measurements, origins, coats, alternate names, kennel clubs & sources; `Traits` renders all 11 visual trait scales + `exerciseMinutes` + temperament tags; `Gallery` preserves `author`/`license`/`source`. |
-| **Why one Zustand store vs. Redux / multiple stores?** | `src/store/useRootStore.ts`, `src/store/slices/*.ts` | Single typed store (`themeSlice`, `filterSlice`, `uiSlice`) persisted cleanly via `AsyncStorage`, strictly separated from SQLite catalog state managed by TanStack Query. |
-| **How are errors isolated?** | `src/components/feedback/ErrorBoundary.tsx`, `src/providers/AppProviders.tsx` | Top-level & route-level error boundaries paired with typed `ApiError` classes and safe fallback UIs (`OfflineBanner`, `SyncErrorBanner`, `ImageErrorPlaceholder`). |
-
----
-
-## 13. Environment Configuration & Attribution
-
 ```bash
 # .env.example — Optional overrides (no API key required)
 EXPO_PUBLIC_DOG_API_BASE_URL=https://dogapi.dog/api/v2
