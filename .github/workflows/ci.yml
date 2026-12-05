@@ -42,8 +42,10 @@ jobs:
       - name: Prettier format check
         run: pnpm format:check
 
-      - name: Jest & RNTL unit tests
-        run: pnpm test -- --ci --coverage
+      - name: Jest & RNTL unit tests (pnpm & npm)
+        run: |
+          pnpm test -- --ci --coverage
+          npm test -- --ci
 
       - name: Expo config validation
         run: pnpm exec expo config --type public > /dev/null
@@ -58,7 +60,7 @@ jobs:
             echo "### Tripare AI CI Verification"
             echo "- TypeScript strict check: completed"
             echo "- ESLint & Prettier: completed"
-            echo "- Jest + RNTL test suite: completed"
+            echo "- Jest + RNTL test suite (pnpm & npm): completed"
             echo "- Expo config & Metro export: completed"
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -82,13 +84,19 @@ jobs:
           cache: 'pnpm'
 
       - name: Setup JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'zulu'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Configure preinstalled Android SDK & licenses
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=${SDK_ROOT}" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=${SDK_ROOT}" >> "$GITHUB_ENV"
+          if [ -x "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          fi
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile

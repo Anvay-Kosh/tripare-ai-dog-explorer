@@ -1,0 +1,43 @@
+name: Tripare Store Production Builds
+
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        type: choice
+        options:
+          - preview
+          - production
+        default: production
+        required: true
+
+jobs:
+  verify:
+    name: Strict Verification & Dataset Contract Check
+    type: custom
+    runs_on: linux-medium
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Run quality & schema checks
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm format:check
+          pnpm test -- --ci
+
+  build_android:
+    name: Build Android Release Artifact
+    needs: [verify]
+    type: build
+    params:
+      platform: android
+      profile: ${{ inputs.profile }}
+
+  build_ios:
+    name: Build iOS Release Artifact
+    needs: [verify]
+    type: build
+    params:
+      platform: ios
+      profile: ${{ inputs.profile }}

@@ -22,14 +22,29 @@ Tripare AI separates concerns strictly across four architectural layers (**Prese
 ## 2. Runtime Data Flow & Sync Pipeline
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#183C32', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#183C32', 'lineColor': '#4A5D52', 'secondaryColor': '#DCE8E0', 'tertiaryColor': '#F7F5EF'}}}%%
 flowchart LR
-    API["Dog API v2\n(/breeds 6 pages + /groups + /breeds/:id)"] -->|Zod v4 + normalize.ts| SYNC["SyncOrchestrator\n(Validator + EnrichmentPool)"]
-    SYNC -->|Atomic Staging Swap| DB[("SQLite + FTS5\n(active_dataset + favorites)")]
-    CDN["images.dogapi.dog\n(2,354 images)"] -->|100 MB LRU Cache| IMG["ImageCacheService\n(thumb -> medium -> large)"]
-    IMG --> DB
-    DB -->|BreedCardModel / Detail| TQ["TanStack Query v5\n(offlineFirst + invalidation)"]
-    ZUSTAND["Single Zustand Root Store\n(themeSlice · filterSlice · uiSlice)"] --> UI["Expo Router Screens\n(FlashList · Reanimated · A11y)"]
-    TQ --> UI
+    subgraph Remote["Remote Data Sources"]
+        API["Dog API v2<br/>/breeds · /groups · /breeds/:id"]
+        CDN["images.dogapi.dog<br/>(2,354 photos)"]
+    end
+    subgraph Infrastructure["Infrastructure Layer"]
+        CLIENT["client.ts + Zod v4<br/>normalize.ts + pagination.ts"]
+        SYNC["SyncOrchestrator<br/>Validator · EnrichmentPool · Recovery"]
+        DB[("SQLite + FTS5<br/>active_dataset + favorites")]
+        IMG["ImageCacheService<br/>(100 MB LRU Disk Budget)"]
+    end
+    subgraph Application["Application & State"]
+        TQ["TanStack Query v5<br/>(offlineFirst + invalidation)"]
+        ZUSTAND["Single Zustand Root Store<br/>themeSlice · filterSlice · uiSlice"]
+    end
+    subgraph UI["Presentation (Expo Router)"]
+        SCREENS["Explore · Discover FlashList · Favorites<br/>Breed Detail · Gallery Viewer · Settings"]
+    end
+    API --> CLIENT --> SYNC -->|Atomic Swap| DB
+    CDN --> IMG --> DB
+    DB -->|BreedCardModel / Detail| TQ --> SCREENS
+    ZUSTAND --> SCREENS
 ```
 
 ---

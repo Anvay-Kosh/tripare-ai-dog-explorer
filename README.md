@@ -179,32 +179,59 @@ Before writing application code, we audited the existing repository and live `ht
 ## 7. Architecture & Sync Sequence Diagrams
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryColor': '#183C32', 'primaryTextColor': '#FFFFFF', 'primaryBorderColor': '#183C32', 'lineColor': '#4A5D52', 'secondaryColor': '#DCE8E0', 'tertiaryColor': '#F7F5EF', 'fontFamily': 'DM Sans, sans-serif'}}}%%
 flowchart LR
-    API["Dog API v2\n(/breeds 6 pages + /groups + /breeds/:id)"] -->|Zod v4 + Normalizer| SYNC["SyncOrchestrator\n(Validator + EnrichmentPool)"]
-    SYNC -->|Atomic Snapshot Swap| DB[("SQLite + FTS5\n(active_dataset + favorites)")]
-    CDN["images.dogapi.dog\n(2,354 images)"] -->|100 MB LRU Budget| IMG["ImageCacheService\n(thumb -> medium -> large)"]
-    IMG --> DB
-    DB -->|Lean BreedCardModel / Detail| TQ["TanStack React Query v5\n(offlineFirst + invalidation)"]
-    STORE["Single Zustand Root Store\n(themeSlice · filterSlice · uiSlice)"] --> UI["Expo Router UI Screens\n(FlashList · Reanimated · Accessibility)"]
-    TQ --> UI
+    subgraph Remote["Remote Data Sources"]
+        API["Dog API v2<br/>/breeds · /breeds/:id · /groups"]
+        CDN["images.dogapi.dog<br/>2,354 WebP & JPEG Photos"]
+    end
+
+    subgraph Infra["Infrastructure Layer"]
+        CLIENT["client.ts + apiSchemas.ts<br/>Zod v4 + Retry/429 + normalize.ts"]
+        ORCH["SyncOrchestrator<br/>Validator · EnrichmentPool · Recovery"]
+        DB[("SQLite + FTS5<br/>active_dataset · snapshots · favorites")]
+        IMG["ImageCacheService (100 MB LRU)<br/>thumb pre-cache → medium → large"]
+    end
+
+    subgraph AppState["Application & State Layer"]
+        TQ["TanStack React Query v5<br/>offlineFirst · useBreedQueries"]
+        STORE["Single Zustand Root Store<br/>themeSlice · filterSlice · uiSlice"]
+        NET["NetworkProvider<br/>Reconnection & Freshness Watcher"]
+    end
+
+    subgraph UI["Presentation Layer (Expo Router)"]
+        SCREENS["Explore · Discover FlashList · Favorites<br/>Breed Detail · Gallery Viewer · Settings"]
+    end
+
+    API --> CLIENT --> ORCH -->|Atomic Swap| DB
+    CDN --> IMG --> DB
+    DB -->|Lean BreedCardModel / Full Detail| TQ --> SCREENS
+    NET --> ORCH
+    NET --> TQ
+    STORE --> SCREENS
 ```
 
 ```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'actorBkg': '#183C32', 'actorTextColor': '#FFFFFF', 'actorBorder': '#183C32', 'signalColor': '#183C32', 'noteBkgColor': '#F7F5EF', 'noteBorderColor': '#D97757'}}}%%
 sequenceDiagram
+    autonumber
     participant App as App Startup (_layout.tsx)
     participant DB as SQLite (active_dataset)
     participant Sync as SyncOrchestrator
     participant API as Dog API v2
     participant UI as Explore / Discover UI
 
-    App->>DB: Open tripare.db + Migrate (v2)
+    App->>DB: Open tripare.db + runDatabaseMigrations (v2)
     DB-->>UI: Immediate cached render (704 ms cold start Android)
-    App->>Sync: recoverInterruptedRun()
-    alt Initial launch OR stale (> 24h) & online
-        Sync->>API: GET /groups + traverse /breeds (6 pages)
-        Sync->>Sync: Validate counts & FK + Enrich incomplete details
-        Sync->>DB: Atomic stage + swap active_dataset + rebuild FTS5
-        Sync-->>UI: Invalidate TanStack Query caches + pre-cache 283 thumbs
+    App->>Sync: recoverInterruptedRun() (abandoned/staging cleanup)
+    alt Initial launch OR data stale (> 24h) & isOnline
+        Sync->>API: GET /groups (9) + traverseAllBreedPages (6 pages, 283)
+        Sync->>Sync: validateSynchronizedDataset() + enrichIncompleteBreeds()
+        Sync->>DB: BEGIN TX → stageSnapshot(snap-TS) → activateSnapshot + FTS5
+        Note over DB: User favorites & recently_viewed preserved outside snapshots
+        Sync-->>UI: Invalidate breeds/groups/sync queries + pre-cache 283 thumbs
+    else Offline or sync fails mid-flight
+        DB-->>UI: Continue serving active_dataset + show OfflineBanner / SyncErrorBanner
     end
 ```
 
@@ -256,8 +283,8 @@ Cached Cold Start (`am start -W`): 704 ms TotalTime / 712 ms WaitTime
 - **Accessibility ([docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)):** Verified end-to-end via iOS XCUITest (`TripareUITests`, querying elements solely by `accessibilityLabel`) and Android `uiautomator dump` across every screen and component; audio TalkBack/VoiceOver speaker gestures remain `NOT TESTED` in headless simulator runs.
 - **Automated Tests (`src/__tests__/`, [docs/TESTING.md](docs/TESTING.md)):** `npm test` and `pnpm test` both pass **5 suites / 18 tests**; `pnpm typecheck` and `pnpm lint` report **0 errors and 0 warnings**.
 - **CI/CD ([docs/CICD.md](docs/CICD.md)):**
-  - [`.github/workflows/ci.yml`](.github/workflows/ci.yml): Format check, strict TypeScript (`tsc --noEmit`), ESLint, Jest (`pnpm test` + `npm test`), and bundle verification.
-  - [`.github/workflows/live-api-smoke.yml`](.github/workflows/live-api-smoke.yml): Scheduled + manual live Dog API v2 schema & completeness verification (`scripts/validate-dataset.ts`).
+  - **GitHub Actions:** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) (format, strict TypeScript, ESLint, `pnpm test` + `npm test`, Expo config & Metro export, plus native Android Debug APK compilation via `./gradlew assembleDebug`) and [`.github/workflows/live-api-smoke.yml`](.github/workflows/live-api-smoke.yml) (weekly + manual live Dog API v2 validation).
+  - **Expo EAS Workflows:** [`.eas/workflows/ci-checks.yml`](.eas/workflows/ci-checks.yml) (quality checks gated before `preview` Android APK & `development` iOS simulator EAS builds) and [`.eas/workflows/release-builds.yml`](.eas/workflows/release-builds.yml) (`workflow_dispatch` production release builds aligned with [`eas.json`](eas.json)).
 
 ---
 
@@ -265,7 +292,8 @@ Cached Cold Start (`am start -W`): 704 ms TotalTime / 712 ms WaitTime
 
 ```text
 tripare-ai-dog-explorer/
-├── .github/workflows/          # CI (tests/lint/typecheck/bundle) & Live API v2 smoke workflows
+├── .eas/workflows/             # EAS cloud CI checks & preview/production build workflows
+├── .github/workflows/          # GitHub Actions CI (tests/lint/Android APK) & Live API smoke check
 ├── .maestro/                   # Offline/online Maestro E2E critical flow spec
 ├── assets/
 │   ├── branding/               # Tripare icon, splash screen, light/dark/monochrome logos

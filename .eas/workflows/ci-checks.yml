@@ -1,0 +1,40 @@
+name: Tripare Quality Checks & Native Builds
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  quality_checks:
+    name: Typecheck, Lint, Format & Jest
+    type: custom
+    runs_on: linux-medium
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - name: Verify TypeScript, ESLint, Prettier, and Jest
+        run: |
+          pnpm typecheck
+          pnpm lint
+          pnpm format:check
+          pnpm test -- --ci
+
+  build_android_preview:
+    name: Android Internal APK Build
+    needs: [quality_checks]
+    type: build
+    params:
+      platform: android
+      profile: preview
+
+  build_ios_development:
+    name: iOS Simulator Development Build
+    needs: [quality_checks]
+    type: build
+    params:
+      platform: ios
+      profile: development
