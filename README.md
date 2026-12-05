@@ -297,7 +297,73 @@ tripare-ai-dog-explorer/
 
 ---
 
-## 13. Environment Configuration & Attribution
+## 13. Engineering Postmortem: Problems, Bottlenecks, Drawbacks & Solutions
+
+### Problems Discovered & How We Solved Them
+
+| Problem / Root Cause                                     | Discovery Process                                                                                                                            | Implemented Solution                                                                                                                                                        |
+| :------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`groupId: null` across starter prototype**             | Audited live JSON:API payloads (`docs/API_AUDIT.md`): kennel groups sit in `relationships.group.data.id`, not `attributes`.                  | Parsed `relationships.group.data.id` in `apiSchemas.ts` + `normalize.ts` (`0` missing groups across all `283` breeds).                                                      |
+| **`"wire"` coat missing from `coat.length`**             | Queried all `283` records: `"wire"` exists exclusively in `coat.type` (`35` breeds), while `coat.length` contains `short \| medium \| long`. | Added `matchesCoatOption()` in `src/domain/services/breedClassification.ts` handling `"wire"` via `coat.type` and normalizing sparse `{}` objects to `null`.                |
+| **Empty-body `404` JSON parse crashes**                  | Probed error responses on `/breeds/:id`: Dog API v2 returns empty bodies on `404`, throwing `SyntaxError` on `res.json()`.                   | Updated `client.ts` to read `response.text()` first, parse safely, honor `429 Retry-After`, and apply exponential backoff + jitter only on transient failures.              |
+| **`babel-preset-expo` missing in Xcode Release embed**   | Cold `xcodebuild Release` failed during JS bundling under strict non-hoisted `pnpm` symlinks.                                                | Declared `babel-preset-expo` (`58.0.28`) explicitly in root `devDependencies` alongside `pnpm` & `npm` lockfile parity.                                                     |
+| **Stale iOS container UUIDs (`NSURLErrorDomain -1100`)** | Observed CFNetwork `-1100` in simulator logs after reinstalling the iOS app binary when SQLite still held an older sandbox path.             | Added `ImageCacheService.resolveExistingFileUri()` remapping cached filenames to the active `Paths.document` directory, plus HTTPS fallback in `BreedImage.tsx`.            |
+| **Invisible Dark/Gallery Status Bar Text on iOS**        | Visual inspection of initial iOS Dark Mode & Gallery Viewer screenshots revealed dark system clock text over dark backgrounds.               | Enabled `UIViewControllerBasedStatusBarAppearance: false` + `setStatusBarStyle()` in `ThemeProvider.tsx` and explicit `<StatusBar style="light" />` in `GalleryViewer.tsx`. |
+| **`.gitignore` Unanchored Native Folder Rules**          | `git add docs/screenshots/android` was ignored because `ios/` and `android/` matched subdirectories anywhere in the tree.                    | Anchored `/ios/` and `/android/` in `.gitignore` so all verified screenshots under `docs/screenshots/{ios,android}/` track cleanly.                                         |
+
+### Bottlenecks & Known Drawbacks (With Mitigations)
+
+- **Heavy Per-Breed Payload Bottleneck:** At `~1.76 MB` JSON and `~3.12 MB` original photos (`2,354` images), hydrating full `Breed` graphs or high-res JPEGs in list rows stalls rendering. **Mitigation:** `FlashList` v2 binds lean 12-field `BreedCardModel` projections + ~20 KB WebP thumbnails (`~6 MB` total pre-cache), loading nested traits/sources and `medium` (`61 KB`) / `large` (`191 KB`) images only on `/breed/[id]` and `/gallery/[id]`.
+- **Android Universal APK Footprint (`108 MB`):** Building all 4 ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) into one APK inflates binary size for emulator/sideload convenience. **Drawback / Next Step:** Production Play Store delivery uses per-ABI `.aab` App Bundles (`eas.json` production profile) which cut user download size ~3–4×.
+- **Scroll Peak Memory on Emulator (`166.1 MB` PSS vs. `< 150 MB` target):** Idle PSS is **`137.7 MB`** (`Native 46.9 MB + Dalvik 9.4 MB`), while 5 rapid swipes across all 283 cards push emulator `Total PSS` to **`166.1 MB`** primarily due to Skia/OpenGL decoded bitmap surfaces (`Native 61.1 MB + Dalvik 18.6 MB`). **Mitigation:** Downsampled `thumb` WebPs + `FlashList` view recycling keep React/JS memory bounded and prevent OOMs; physical device hardware decoders further reduce Skia overhead.
+- **Headless Verification Boundaries:** Web fallback uses `WebStorageAdapter` (`AsyncStorage`, no native FTS5), and headless runs did not export GUI Xcode Instruments `.trace`, React DevTools `.flamegraph` files, standalone `maestro` CLI runs (`maestro` binary absent), or physical audio VoiceOver/TalkBack swipes — mitigated via real `adb shell dumpsys gfxinfo`/`meminfo`, `am start -W`, `sync_runs`, and end-to-end iOS XCUITest (`TripareUITests`) + Android `uiautomator` verification.
+
+### Measured Final Timing Summary
+
+| Stage / Operation                                                         | Measured Timing                                    | Notes                                                                               |
+| :------------------------------------------------------------------------ | :------------------------------------------------- | :---------------------------------------------------------------------------------- |
+| **Android Cached Cold Launch (`am start -W`)**                            | **`704 ms` TotalTime (`712 ms` WaitTime)**         | Meets `< 3s` target; initial uncached cold launch measured **`3,669 ms`**.          |
+| **Initial Full Live API Sync (283 breeds, 9 groups, 2,354 images, FTS5)** | **`13,365 ms` (`~13.4s`)**                         | Recorded directly in SQLite `sync_runs` on `iPhone 17` Release build.               |
+| **283-Breed Rapid Scroll Frame Time (`dumpsys gfxinfo`)**                 | **`p50: 24 ms` · `p90: 32 ms` · `0` missed Vsync** | `195` frames rendered across rapid swipes; `95.9%` non-janky (`8` janky / `4.10%`). |
+| **Jest + RNTL Automated Suite (`npm test` / `pnpm test`)**                | **`~6.7s – 7.5s`**                                 | All 5 suites (18 tests) pass cleanly.                                               |
+| **iOS End-to-End XCUITest Walkthrough (`TripareUITests`)**                | **`138.27s`**                                      | Full multi-screen walkthrough & screenshot capture (`1 test, 0 failures`).          |
+
+---
+
+## 14. Environment Configuration & Attribution
+
+### Problems Discovered & How We Solved Them
+
+| Problem / Root Cause | Discovery Process | Implemented Solution |
+| :--- | :--- | :--- |
+| **`groupId: null` across starter prototype** | Audited live JSON:API payloads (`docs/API_AUDIT.md`): kennel groups sit in `relationships.group.data.id`, not `attributes`. | Parsed `relationships.group.data.id` in `apiSchemas.ts` + `normalize.ts` (`0` missing groups across all `283` breeds). |
+| **`"wire"` coat missing from `coat.length`** | Queried all `283` records: `"wire"` exists exclusively in `coat.type` (`35` breeds), while `coat.length` contains `short \| medium \| long`. | Added `matchesCoatOption()` in `src/domain/services/breedClassification.ts` handling `"wire"` via `coat.type` and normalizing sparse `{}` objects to `null`. |
+| **Empty-body `404` JSON parse crashes** | Probed error responses on `/breeds/:id`: Dog API v2 returns empty bodies on `404`, throwing `SyntaxError` on `res.json()`. | Updated `client.ts` to read `response.text()` first, parse safely, honor `429 Retry-After`, and apply exponential backoff + jitter only on transient failures. |
+| **`babel-preset-expo` missing in Xcode Release embed** | Cold `xcodebuild Release` failed during JS bundling under strict non-hoisted `pnpm` symlinks. | Declared `babel-preset-expo` (`58.0.28`) explicitly in root `devDependencies` alongside `pnpm` & `npm` lockfile parity. |
+| **Stale iOS container UUIDs (`NSURLErrorDomain -1100`)** | Observed CFNetwork `-1100` in simulator logs after reinstalling the iOS app binary when SQLite still held an older sandbox path. | Added `ImageCacheService.resolveExistingFileUri()` remapping cached filenames to the active `Paths.document` directory, plus HTTPS fallback in `BreedImage.tsx`. |
+| **Invisible Dark/Gallery Status Bar Text on iOS** | Visual inspection of initial iOS Dark Mode & Gallery Viewer screenshots revealed dark system clock text over dark backgrounds. | Enabled `UIViewControllerBasedStatusBarAppearance: false` + `setStatusBarStyle()` in `ThemeProvider.tsx` and explicit `<StatusBar style="light" />` in `GalleryViewer.tsx`. |
+| **`.gitignore` Unanchored Native Folder Rules** | `git add docs/screenshots/android` was ignored because `ios/` and `android/` matched subdirectories anywhere in the tree. | Anchored `/ios/` and `/android/` in `.gitignore` so all verified screenshots under `docs/screenshots/{ios,android}/` track cleanly. |
+
+### Bottlenecks & Known Drawbacks (With Mitigations)
+
+- **Heavy Per-Breed Payload Bottleneck:** At `~1.76 MB` JSON and `~3.12 MB` original photos (`2,354` images), hydrating full `Breed` graphs or high-res JPEGs in list rows stalls rendering. **Mitigation:** `FlashList` v2 binds lean 12-field `BreedCardModel` projections + ~20 KB WebP thumbnails (`~6 MB` total pre-cache), loading nested traits/sources and `medium` (`61 KB`) / `large` (`191 KB`) images only on `/breed/[id]` and `/gallery/[id]`.
+- **Android Universal APK Footprint (`108 MB`):** Building all 4 ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) into one APK inflates binary size for emulator/sideload convenience. **Drawback / Next Step:** Production Play Store delivery uses per-ABI `.aab` App Bundles (`eas.json` production profile) which cut user download size ~3–4×.
+- **Scroll Peak Memory on Emulator (`166.1 MB` PSS vs. `< 150 MB` target):** Idle PSS is **`137.7 MB`** (`Native 46.9 MB + Dalvik 9.4 MB`), while 5 rapid swipes across all 283 cards push emulator `Total PSS` to **`166.1 MB`** primarily due to Skia/OpenGL decoded bitmap surfaces (`Native 61.1 MB + Dalvik 18.6 MB`). **Mitigation:** Downsampled `thumb` WebPs + `FlashList` view recycling keep React/JS memory bounded and prevent OOMs; physical device hardware decoders further reduce Skia overhead.
+- **Headless Verification Boundaries:** Web fallback uses `WebStorageAdapter` (`AsyncStorage`, no native FTS5), and headless runs did not export GUI Xcode Instruments `.trace`, React DevTools `.flamegraph` files, standalone `maestro` CLI runs (`maestro` binary absent), or physical audio VoiceOver/TalkBack swipes — mitigated via real `adb shell dumpsys gfxinfo`/`meminfo`, `am start -W`, `sync_runs`, and end-to-end iOS XCUITest (`TripareUITests`) + Android `uiautomator` verification.
+
+### Measured Final Timing Summary
+
+| Stage / Operation | Measured Timing | Notes |
+| :--- | :--- | :--- |
+| **Android Cached Cold Launch (`am start -W`)** | **`704 ms` TotalTime (`712 ms` WaitTime)** | Meets `< 3s` target; initial uncached cold launch measured **`3,669 ms`**. |
+| **Initial Full Live API Sync (283 breeds, 9 groups, 2,354 images, FTS5)** | **`13,365 ms` (`~13.4s`)** | Recorded directly in SQLite `sync_runs` on `iPhone 17` Release build. |
+| **283-Breed Rapid Scroll Frame Time (`dumpsys gfxinfo`)** | **`p50: 24 ms` · `p90: 32 ms` · `0` missed Vsync** | `195` frames rendered across rapid swipes; `95.9%` non-janky (`8` janky / `4.10%`). |
+| **Jest + RNTL Automated Suite (`npm test` / `pnpm test`)** | **`~6.7s – 7.5s`** | All 5 suites (18 tests) pass cleanly. |
+| **iOS End-to-End XCUITest Walkthrough (`TripareUITests`)** | **`138.27s`** | Full multi-screen walkthrough & screenshot capture (`1 test, 0 failures`). |
+
+---
+
+## 14. Environment Configuration & Attribution
 
 ```bash
 # .env.example — Optional overrides (no API key required)
@@ -310,7 +376,7 @@ EXPO_PUBLIC_IMAGE_CACHE_MAX_MB=100
 
 ---
 
-## 14. Full Engineering Documentation Index
+## 15. Full Engineering Documentation Index
 
 - [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) · [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) · [docs/UI_UX_SPEC.md](docs/UI_UX_SPEC.md) · [docs/MOTION_DESIGN.md](docs/MOTION_DESIGN.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DECISIONS.md](docs/DECISIONS.md) · [docs/DATABASE.md](docs/DATABASE.md)
