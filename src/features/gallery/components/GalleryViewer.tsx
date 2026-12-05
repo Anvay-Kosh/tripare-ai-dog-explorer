@@ -6,6 +6,8 @@ import { duration } from '@/theme/animation';
 import { radius } from '@/theme/radius';
 import { spacing } from '@/theme/spacing';
 import { Image } from 'expo-image';
+import { StatusBar, setStatusBarStyle } from 'expo-status-bar';
+import { useTheme } from '@/theme/ThemeProvider';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   FlatList,
@@ -92,8 +94,24 @@ export function GalleryViewer({
   initialIndex?: number;
   onClose: () => void;
 }) {
+  const theme = useTheme();
   const { width, height } = useWindowDimensions();
   const { imageCache, imagePrefetch } = useDatabase();
+
+  useEffect(() => {
+    try {
+      setStatusBarStyle('light', true);
+    } catch {
+      // ignore in test environments
+    }
+    return () => {
+      try {
+        setStatusBarStyle(theme.dark ? 'light' : 'dark', true);
+      } catch {
+        // ignore in test environments
+      }
+    };
+  }, [theme.dark]);
   const safeInitial = Math.max(0, Math.min(initialIndex, Math.max(0, images.length - 1)));
   const [activeIndex, setActiveIndex] = useState(safeInitial);
   const [attributionOpen, setAttributionOpen] = useState(false);
@@ -137,6 +155,7 @@ export function GalleryViewer({
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+      <StatusBar style="light" />
       <View style={styles.topBar}>
         <IconButton
           icon="close"

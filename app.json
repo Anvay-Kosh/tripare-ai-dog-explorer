@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "tripare",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "backgroundColor": "#F7F5EF",
     "splash": {
       "image": "./assets/branding/splash.png",
@@ -15,7 +15,10 @@
     },
     "ios": {
       "bundleIdentifier": "com.amit.tripare",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIViewControllerBasedStatusBarAppearance": false
+      }
     },
     "android": {
       "package": "com.amit.tripare",
