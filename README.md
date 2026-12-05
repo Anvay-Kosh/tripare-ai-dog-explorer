@@ -19,24 +19,38 @@
 
 ## 1. Overview & Core User Stories
 
-**Tripare** is a resilient, offline-first mobile dog breed explorer engineered in **TypeScript (strict mode, zero `any`)** with **Expo SDK 58**, **React Native 0.88**, **SQLite + FTS5**, **TanStack React Query**, and a **single Zustand root store with modular slices**. Designed around a warm editorial **Ivory (`#F7F5EF`) & Forest Green (`#183C32`)** light-first palette (with an independently tuned Forest Obsidian dark mode), Tripare synchronizes all **283 breeds** across **9 kennel groups** and **2,354 attributed photos** into immutable SQLite staging snapshots so users can search, filter, favorite, and inspect every breed seamlessly with zero network connectivity.
+**Tripare** is a resilient, offline-first mobile dog breed explorer engineered in **TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`, zero `any`)** with **Expo SDK 58**, **React Native 0.88**, **SQLite + FTS5**, **TanStack React Query v5**, and a **single Zustand root store (`useRootStore`) with modular slices**. Built around a warm editorial **Ivory (`#F7F5EF`) & Deep Forest Green (`#183C32`)** light-first design system (plus an independently tuned Forest Obsidian `#141A17` dark theme), Tripare synchronizes all **283 breeds**, **9 kennel groups**, **11 traits + temperament tags**, and **2,354 attributed photos** into immutable SQLite snapshots so users can browse, search, filter, favorite, and inspect every breed seamlessly—online or in airplane mode.
 
 - **Breed Explorer:** _"I browse all 283 breeds smoothly, even without network, with smart thumbnail caching, non-blocking startup hydration, and clear sync freshness indicators."_
 - **Filtered Discovery:** _"I narrow down 283 breeds by kennel group, weight-derived adult size band, coat length/texture, hypoallergenic status, and 1–5 trait thresholds until I find the right companion."_
 
 ---
 
-## 2. Walkthrough Video (iOS Simulator)
+## 2. Live Walkthrough Video (iOS Simulator — Inline Preview & Full HD MP4)
 
-Recorded end-to-end on **iPhone 17 (iOS 27.2, Release build)** demonstrating initial cached load, Favorite toggling, 283-breed grouped `FlashList` scrolling, multi-select filtering (`Small (<10 kg)` + `Wire` → 14 matches), Breed Detail (`Overview`, `Traits`, `Gallery`), fullscreen image viewer + Wikimedia Commons attribution sheet, Favorites, Settings telemetry (`283 breeds · 9 groups · SQLite FTS5 · 8.6 MB / 100.0 MB`), About, and Dark Mode:
+Recorded end-to-end on **iPhone 17 (iOS 27.2, Release build)** demonstrating instant cached launch, favorite toggling, 283-breed grouped `FlashList` scrolling, multi-select filtering (`Small (<10 kg)` + `Wire` → 14 matches), Breed Detail (`Overview`, `Traits`, `Gallery`), fullscreen swipeable viewer + Wikimedia Commons attribution sheet, Favorites, Settings telemetry (`283 breeds · 9 groups · SQLite FTS5 · 8.6 MB / 100.0 MB`), About, and Dark Mode:
 
-- 🎬 **[Watch / Download iOS Walkthrough Video (MP4, 4.1 MB)](docs/media/ios-walkthrough.mp4)**
+<div align="center">
+  <a href="docs/media/ios-walkthrough.mp4" title="Open full 60fps H.264 walkthrough video (4.1 MB)">
+    <img src="docs/media/ios-walkthrough.gif" alt="Tripare iOS Simulator End-to-End Walkthrough Preview" width="270" />
+  </a>
+  <p>
+    <a href="docs/media/ios-walkthrough.mp4"><strong>🎬 Watch / Download Full-Resolution H.264 Walkthrough Video (MP4 · 4.1 MB)</strong></a>
+  </p>
+</div>
+
+<details>
+<summary>HTML5 inline video player (renders natively on GitHub web)</summary>
+
+https://github.com/Anvay-Kosh/tripare-ai-dog-explorer/raw/main/docs/media/ios-walkthrough.mp4
+
+</details>
 
 ---
 
 ## 3. Quick Start (< 3 Minutes)
 
-No API keys are required for Dog API v2. Both **`npm`** and **`pnpm`** workflows are supported:
+No API keys are required for Dog API v2. Both **`npm`** and **`pnpm`** workflows work cleanly on first try:
 
 ### Using `npm`
 
@@ -62,7 +76,7 @@ pnpm ios          # Native iOS run
 pnpm android      # Native Android run
 ```
 
-> **Prerequisites:** Node.js `>= 20` (verified on `v22.23.3`), `pnpm >= 10` (`v12.10.1`) or `npm >= 10`, Xcode (iOS) / Android SDK + JDK 17 (Android).
+> **Prerequisites:** Node.js `>= 20` (tested on `v22.23.3`), `pnpm >= 10` (`v12.10.1`) or `npm >= 10`, Xcode (iOS) / Android SDK + JDK 17 (Android). `babel-preset-expo` is explicitly declared in `devDependencies` so both strict `pnpm` symlinks and `npm` flat trees build Xcode & Gradle bundles on first try.
 
 ---
 
@@ -74,117 +88,157 @@ pnpm android      # Native Android run
 | `pnpm typecheck`         | Strict TypeScript verification (`tsc --noEmit`, `noUncheckedIndexedAccess`)   |
 | `pnpm lint`              | ESLint (`eslint-config-expo` + React Compiler rules)                          |
 | `pnpm format:check`      | Verify Prettier formatting across codebase and docs                           |
-| `pnpm validate:dataset`  | Validate live Dog API v2 against schemas & all 283 breeds / 9 groups          |
-| `pnpm analyze:bundle`    | Export Hermes/Web production bundles and measure bundle & asset sizes         |
+| `pnpm validate:dataset`  | Validate live Dog API v2 against Zod schemas & all 283 breeds / 9 groups      |
+| `pnpm analyze:bundle`    | Export Hermes/Web production bundles and measure JS & asset footprint         |
 | `pnpm test:e2e`          | Run Maestro end-to-end offline/online flow (`.maestro/offline-explorer.yaml`) |
 
 ---
 
-## 5. Screenshots — iOS & Android (Human-Verified Captures)
+## 5. Screenshots — iOS & Android (Human-Verified Release Captures)
 
-Every screenshot below was captured directly from running **Release builds** (`iPhone 17` iOS 27.2 and `Pixel_7_Pro` Android) after full Dog API v2 synchronization:
+Every screenshot below was captured directly from running **Release builds** (`iPhone 17` iOS 27.2 and `Pixel_7_Pro` Android) after full live Dog API v2 synchronization:
 
-### Explore Home (Ivory Light Default) & Offline Airplane Mode
+### Explore Home (Ivory Light Default) & Airplane Mode Cold Restart
 
 |                                 iOS — Explore (Light Ivory)                                 |                                   Android — Explore (Light Ivory)                                   |                                  Android — Offline Mode Cold Restart                                  |
 | :-----------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------: |
-| <img src="docs/screenshots/ios/01-explore-light.png" width="240" alt="iOS Explore Light" /> | <img src="docs/screenshots/android/01-explore-light.png" width="240" alt="Android Explore Light" /> | <img src="docs/screenshots/android/14-offline-banner.png" width="240" alt="Android Offline Banner" /> |
+| <img src="docs/screenshots/ios/01-explore-light.png" width="235" alt="iOS Explore Light" /> | <img src="docs/screenshots/android/01-explore-light.png" width="235" alt="Android Explore Light" /> | <img src="docs/screenshots/android/14-offline-banner.png" width="235" alt="Android Offline Banner" /> |
 
 ### Breed Discovery — Grouped by Kennel Group (Light & Dark Modes)
 
 |                                        iOS — Discover (Light)                                         |                                          Android — Discover (Light)                                           |                                    iOS — Discover (Dark)                                    |                                      Android — Discover (Dark)                                      |
 | :---------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------: | :-------------------------------------------------------------------------------------------------: |
-| <img src="docs/screenshots/ios/02-discover-grouped-light.png" width="200" alt="iOS Discover Light" /> | <img src="docs/screenshots/android/02-discover-grouped-light.png" width="200" alt="Android Discover Light" /> | <img src="docs/screenshots/ios/13-discover-dark.png" width="200" alt="iOS Discover Dark" /> | <img src="docs/screenshots/android/13-discover-dark.png" width="200" alt="Android Discover Dark" /> |
+| <img src="docs/screenshots/ios/02-discover-grouped-light.png" width="195" alt="iOS Discover Light" /> | <img src="docs/screenshots/android/02-discover-grouped-light.png" width="195" alt="Android Discover Light" /> | <img src="docs/screenshots/ios/13-discover-dark.png" width="195" alt="iOS Discover Dark" /> | <img src="docs/screenshots/android/13-discover-dark.png" width="195" alt="Android Discover Dark" /> |
 
 ### Multi-Select Filters & Combined Query (`Small <10 kg` + `Wire` = 14 Breeds)
 
 |                                      Android — Filters Sheet (Light)                                       |                                   iOS — Filters Selected (Dark)                                    |                                      iOS — Filtered Results (14)                                      |                                        Android — Filtered Results (14)                                        |
 | :--------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------: |
-| <img src="docs/screenshots/android/03b-filters-selected.png" width="200" alt="Android Filters Selected" /> | <img src="docs/screenshots/ios/03b-filters-selected.png" width="200" alt="iOS Filters Selected" /> | <img src="docs/screenshots/ios/04-discover-filtered-small-wire.png" width="200" alt="iOS Filtered" /> | <img src="docs/screenshots/android/04-discover-filtered-small-wire.png" width="200" alt="Android Filtered" /> |
+| <img src="docs/screenshots/android/03b-filters-selected.png" width="195" alt="Android Filters Selected" /> | <img src="docs/screenshots/ios/03b-filters-selected.png" width="195" alt="iOS Filters Selected" /> | <img src="docs/screenshots/ios/04-discover-filtered-small-wire.png" width="195" alt="iOS Filtered" /> | <img src="docs/screenshots/android/04-discover-filtered-small-wire.png" width="195" alt="Android Filtered" /> |
 
-### Breed Details — Overview, Traits (11 Scores) & Gallery
+### Breed Details — Overview, Traits (11 Numeric Scales + Duration) & Gallery Grid
 
 |                                            iOS — Overview                                            |                                              Android — Overview                                              |                                             Android — Traits                                             |                                         iOS — Gallery Tab                                         |
 | :--------------------------------------------------------------------------------------------------: | :----------------------------------------------------------------------------------------------------------: | :------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------: |
-| <img src="docs/screenshots/ios/05-breed-detail-overview.png" width="200" alt="iOS Breed Overview" /> | <img src="docs/screenshots/android/05-breed-detail-overview.png" width="200" alt="Android Breed Overview" /> | <img src="docs/screenshots/android/06-breed-detail-traits.png" width="200" alt="Android Breed Traits" /> | <img src="docs/screenshots/ios/07-breed-detail-gallery.png" width="200" alt="iOS Gallery Grid" /> |
+| <img src="docs/screenshots/ios/05-breed-detail-overview.png" width="195" alt="iOS Breed Overview" /> | <img src="docs/screenshots/android/05-breed-detail-overview.png" width="195" alt="Android Breed Overview" /> | <img src="docs/screenshots/android/06-breed-detail-traits.png" width="195" alt="Android Breed Traits" /> | <img src="docs/screenshots/ios/07-breed-detail-gallery.png" width="195" alt="iOS Gallery Grid" /> |
 
-### Full-Screen Gallery Viewer, Wikimedia Attribution, Favorites & Settings
+### Full-Screen Gallery Viewer, Wikimedia Attribution, Favorites & Settings Telemetry
 
-|                                     iOS — Gallery Viewer                                      |                                          Android — Attribution Sheet                                          |                                        Android — Favorites                                        |                                Android — Settings & Cache Stats                                 |
-| :-------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------: |
-| <img src="docs/screenshots/ios/08-gallery-viewer.png" width="200" alt="iOS Gallery Viewer" /> | <img src="docs/screenshots/android/09-gallery-attribution.png" width="200" alt="Android Image Attribution" /> | <img src="docs/screenshots/android/10-favorites-light.png" width="200" alt="Android Favorites" /> | <img src="docs/screenshots/android/11-settings-light.png" width="200" alt="Android Settings" /> |
+|                                     iOS — Gallery Viewer                                      |                                          Android — Attribution Sheet                                          |                                        Android — Favorites                                        |                                  Android — Settings & Storage                                   |                                Android — About & Licenses                                 |
+| :-------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------------------: | :-----------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------------: |
+| <img src="docs/screenshots/ios/08-gallery-viewer.png" width="160" alt="iOS Gallery Viewer" /> | <img src="docs/screenshots/android/09-gallery-attribution.png" width="160" alt="Android Image Attribution" /> | <img src="docs/screenshots/android/10-favorites-light.png" width="160" alt="Android Favorites" /> | <img src="docs/screenshots/android/11-settings-light.png" width="160" alt="Android Settings" /> | <img src="docs/screenshots/android/12-about-light.png" width="160" alt="Android About" /> |
 
-_(Additional captures for Settings/About on iOS and Android live under [`docs/screenshots/ios/`](docs/screenshots/ios/) and [`docs/screenshots/android/`](docs/screenshots/android/).)_
+_(All `14` iOS captures and `15` Android captures are stored in [`docs/screenshots/ios/`](docs/screenshots/ios/) and [`docs/screenshots/android/`](docs/screenshots/android/).)_
 
 ---
 
-## 6. Architecture Overview & Data Flow
+## 6. How We Built It — Engineering Thought Process & Code Walkthrough
 
-Tripare follows a strict four-layer separation of concerns (**Presentation → Application → Domain → Infrastructure**) with TypeScript `strict: true` and `noUncheckedIndexedAccess: true` ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)). The UI never consumes raw API shapes or parses JSON blobs on the JS thread: every remote response from Dog API v2 passes through Zod v4 schemas and pure normalizers (`src/services/api/`) before entering an atomic SQLite transaction (`SyncOrchestrator`).
+Before writing application code, we audited the existing repository and live `https://dogapi.dog/api/v2` responses (`docs/API_AUDIT.md`), uncovering real-world data edge cases that shaped every architectural choice:
 
-During synchronization, `SyncOrchestrator` creates a staged `snapshot_id`, dynamically follows `meta.pagination.next` across all pages (verified live: **6 pages, 283 breeds, 9 groups**), verifies foreign-key and completeness invariants (`SyncValidator`), and atomically swaps `active_dataset` while rebuilding the `breeds_fts` FTS5 virtual table. User `favorites` and `recently_viewed` live outside snapshots so personal saves never vanish across dataset refreshes.
+1. **API & Schema Quirks Caught Upfront (`src/services/api/`):**
+   - **Group linkage lives in JSON:API relationships, not attributes:** Earlier starter code left every breed's `groupId: null` because `relationships.group.data.id` wasn't parsed. Fixed in `apiSchemas.ts` and `normalize.ts` (`0` missing groups across all `283` breeds).
+   - **`"wire"` is a `coat.type`, not `coat.length`:** Auditing all `283` records proved `"wire"` exists only under `coat.type` (`35` breeds) while `coat.length` holds `short | medium | long`. `matchesCoatOption()` in `src/domain/services/breedClassification.ts` handles `"wire"` by inspecting `coat.type === 'wire'` while matching `short | medium | long` against `coat.length`.
+   - **Sparse `{}` nested objects & empty `404` bodies:** Sparse records serialize `{}` for missing `coat`/`origin`/`traits`/`male_height`/`female_height`, and `404` endpoints return empty bodies (which crash naive `res.json()` calls). `client.ts` reads `response.text()` safely before `JSON.parse()` and implements bounded exponential backoff + jitter (honoring `429 Retry-After`), while `normalize.ts` coerces missing fields cleanly to `null`/`[]`.
+   - **Dynamic pagination (`pagination.ts`):** `traverseAllBreedPages` starts at page 1, follows `meta.pagination.next` (with regex fallback on `links.next`), guards against page cycles via a `Set`, and deduplicates by breed ID rather than hardcoding 6 pages.
 
-On screen, TanStack React Query (`networkMode: 'offlineFirst'`) reads lean typed projections directly from the active SQLite snapshot (`BreedCardModel` for 60fps virtualized lists, full `Breed` only for `/breed/[id]`), while interactive client state (`themePreference`, multi-select filters, sort order, search query, toasts/alerts) lives in a single Zustand root store (`useRootStore`) backed selectively by `AsyncStorage`. Simultaneously, `ImageCacheService` manages a strict **100 MB LRU disk cache** via `expo-file-system` so all 283 primary `thumb` images (~6 MB) render completely offline while `medium` and `large` variants upgrade on demand.
+2. **Immutable Snapshot SQLite Engine (`src/database/` & `src/services/sync/`):**
+   - **Why SQLite + Staging Snapshots instead of AsyncStorage blobs or blind upserts?** A flat JSON array forces O(N) deserialization and risks half-synced datasets if the network drops or the OS kills the app on page 4 of 6.
+   - `SyncOrchestrator.execute()` creates a `sync_runs` row (`in_progress`) and writes into an isolated `snap-<timestamp>` snapshot (`dataset_snapshots`). `DetailEnrichmentPool` enriches any `!detailComplete` records (concurrency `4`, `250 ms` stagger respecting the 300 req/min rate limit). `SyncValidator` verifies group/breed uniqueness and foreign keys. Inside a single transaction, `activateSnapshot()` updates `active_dataset` and rebuilds the **`breeds_fts` FTS5 virtual table** (`name`, `other_names`, `description`), while user-owned **`favorites` and `recently_viewed` live outside `snapshot_id`** so they survive every dataset refresh.
+   - On next boot, `SyncRecovery` marks interrupted runs `abandoned` and cleans orphaned staging rows. On web, `database.web.ts` swaps cleanly to `WebStorageAdapter` (`AsyncStorage`).
+
+3. **Strict State Separation — Single Zustand Root Store + TanStack Query + Domain Engine:**
+   - **Single Store (`src/store/useRootStore.ts`):** Replaced split stores with one typed Zustand root store combining **`themeSlice`** (default `'light'` Ivory), **`filterSlice`** (debounced search query, multi-select `groupIds`, `sizes`, `coats`, `hypoallergenic`, `traitThresholds`, `sort`, `viewMode`, `groupByGroup`, bounded `recentSearches`), and **`uiSlice`** (toasts, alert dialogs, active viewer state), selectively persisting user preferences via `AsyncStorage`.
+   - **TanStack React Query (`src/providers/QueryProvider.tsx`, `src/features/breeds/hooks/useBreedQueries.ts`):** Uses `networkMode: 'offlineFirst'` to cache SQLite read projections, deduplicate refreshes, execute single-breed refresh mutations (`useRefreshBreedDetailMutation`), and invalidate `breeds`/`groups`/`sync.meta` keys automatically once snapshot swaps commit.
+   - **Pure Domain Logic (`src/domain/services/breedClassification.ts`):** Computes weight-derived size bands (`deriveCombinedWeightMidpoint` → `classifySize`: `<10` Small, `10–25` Medium, `25–40` Large, `>=40` Giant, missing=`unknown`), applies OR-within-category / AND-across-category filtering (`evaluateBreedFilters`), sanitizes FTS queries (`sanitizeFtsQuery`), and formats neutral trait scores (`interpretTraitScore`).
+
+4. **Payload Richness vs. 60 FPS List Scrolling & 100 MB LRU Image Cache (`src/services/images/`):**
+   - Even though 283 items is small numerically, each full `Breed` payload carries nested traits, origins, sources, and up to 10 image objects (`1.76 MB` raw JSON, `~3.12 MB` original JPEGs). Rendering full objects in list items bloats JS heap and image memory.
+   - **Solution:** List views query lean `BreedCardModel` projections (12 primitives + ~20 KB WebP `thumb`) rendered inside **`@shopify/flash-list` v2** (grouped by breed group with `BreedGroupHeader` or toggleable flat Grid/List). Detail screens load full traits/sources + upgrade to `medium` (~61 KB WebP); fullscreen `GalleryViewer` upgrades on demand to `large` (~191 KB WebP) with `±1` adjacent prefetch (`ImagePrefetchService`) and full Wikimedia `author` / `license` / `source` preservation (`ImageAttributionSheet`).
+   - **Real iOS Sandbox Fix Found During Simulator Testing:** Across binary upgrades/reinstalls, iOS changes the app container UUID in `file:///.../Documents/tripare-images/`. `ImageCacheService.resolveExistingFileUri()` automatically remaps stored filenames into the live `Directory(Paths.document, 'tripare-images')` and `BreedImage` falls back seamlessly to HTTPS if local disk reads fail.
+
+5. **Boot Gate, Visual Design, Motion & Full Accessibility:**
+   - **Boot Gate (`src/app/_layout.tsx`):** `SplashScreen.preventAutoHideAsync()` stays active until all 9 locally bundled TTF fonts (**Manrope** & **DM Sans**) and `useRootStore.persist.hasHydrated()` settle so the app opens directly in **Warm Ivory `#F7F5EF`** without font FOUT or dark-mode flicker.
+   - **Accessibility (`docs/ACCESSIBILITY.md`):** Every button, header, tablist/tab, checkbox, radio, switch, slider score, chip, badge, alert modal (`accessibilityViewIsModal`), offline/error banner (`accessibilityLiveRegion="polite"`), and `SyncStatusWatcher`/`NetworkProvider` announcer (`AccessibilityInfo.announceForAccessibility`) exposes complete semantics + `≥ 48pt` touch targets + `useReducedMotion()` guards.
+
+---
+
+## 7. Architecture & Sync Sequence Diagrams
 
 ```mermaid
 flowchart LR
-    API["Dog API v2\n(/breeds 6 pages + /groups)"] -->|Zod v4 + Normalizer| SYNC["SyncOrchestrator\n(Retry + Validator + Recovery)"]
-    SYNC -->|Atomic Snapshot Swap| DB[("Expo SQLite + FTS5\n(active_dataset + favorites)")]
-    CDN["images.dogapi.dog\n(2,354 images)"] -->|100 MB LRU Budget| IMG["ImageCacheService\n(thumb pre-cache -> medium/large)"]
+    API["Dog API v2\n(/breeds 6 pages + /groups + /breeds/:id)"] -->|Zod v4 + Normalizer| SYNC["SyncOrchestrator\n(Validator + EnrichmentPool)"]
+    SYNC -->|Atomic Snapshot Swap| DB[("SQLite + FTS5\n(active_dataset + favorites)")]
+    CDN["images.dogapi.dog\n(2,354 images)"] -->|100 MB LRU Budget| IMG["ImageCacheService\n(thumb -> medium -> large)"]
     IMG --> DB
     DB -->|Lean BreedCardModel / Detail| TQ["TanStack React Query v5\n(offlineFirst + invalidation)"]
     STORE["Single Zustand Root Store\n(themeSlice · filterSlice · uiSlice)"] --> UI["Expo Router UI Screens\n(FlashList · Reanimated · Accessibility)"]
     TQ --> UI
 ```
 
+```mermaid
+sequenceDiagram
+    participant App as App Startup (_layout.tsx)
+    participant DB as SQLite (active_dataset)
+    participant Sync as SyncOrchestrator
+    participant API as Dog API v2
+    participant UI as Explore / Discover UI
+
+    App->>DB: Open tripare.db + Migrate (v2)
+    DB-->>UI: Immediate cached render (704 ms cold start Android)
+    App->>Sync: recoverInterruptedRun()
+    alt Initial launch OR stale (> 24h) & online
+        Sync->>API: GET /groups + traverse /breeds (6 pages)
+        Sync->>Sync: Validate counts & FK + Enrich incomplete details
+        Sync->>DB: Atomic stage + swap active_dataset + rebuild FTS5
+        Sync-->>UI: Invalidate TanStack Query caches + pre-cache 283 thumbs
+    end
+```
+
 ---
 
-## 7. Key Technical Decisions
+## 8. Key Technical Decisions
 
-Detailed rationale for every major architectural trade-off is documented in [docs/DECISIONS.md](docs/DECISIONS.md):
+Detailed rationale and alternatives considered live in [docs/DECISIONS.md](docs/DECISIONS.md):
 
-| Area                                      | Decision                                                                                | Why (Summary)                                                                                                                                                                                                                                                                                                                                                              |
-| :---------------------------------------- | :-------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **State Management**                      | **Single Zustand Root Store (`useRootStore`)** (`themeSlice`, `filterSlice`, `uiSlice`) | Eliminates Redux boilerplate and prevents split stores across UI concerns while keeping server/catalog data exclusively in SQLite + TanStack Query (no duplicated 283-breed catalog in JS state). Default theme is `'light'`.                                                                                                                                              |
-| **Local Persistence**                     | **Normalized SQLite (`expo-sqlite`) + FTS5 + Immutable Staging Snapshots**              | AsyncStorage JSON blobs cannot execute indexed multi-column filters (`group_id`, `hypoallergenic`, `coat_length`, `coat_type`), joins across 2,354 image rows, or full-text search. Immutable staging snapshots prevent partial/crashed syncs from corrupting cached data and preserve `favorites` across updates.                                                         |
-| **API & Offline Sync Strategy**           | **TanStack Query v5 (`offlineFirst`) + `SyncOrchestrator` + `SyncRecovery`**            | UI immediately boots from cached SQLite in `< 1s`. Startup runs `SyncRecovery` to abandon incomplete runs and only syncs when stale (>24h) or missing. `NetworkProvider` automatically triggers background refresh on connectivity restoration; failures retain cached data and surface `SyncErrorBanner` with retry.                                                      |
-| **List Performance vs. Payload Richness** | **`FlashList` v2 + Lean `BreedCardModel` Projection + Variant Tiering**                 | Although 283 records is a modest row count, each full `Breed` record carries 11 nested traits, coat/origin metadata, sources, and up to 10 image records (~1.76 MB JSON total). List items project only 12 primitive fields (`BreedCardModel`) and ~20 KB WebP `thumb` files; nested details + `medium`/`large` upgrades load lazily on `/breed/[id]` and `/gallery/[id]`. |
-| **Image Caching**                         | **Managed 100 MB LRU Cache (`expo-file-system` + `image_cache` table)**                 | Guarantees offline availability for all 283 primary thumbnails (~6.0–6.2 MB), enforces deterministic LRU byte eviction, reports real disk bytes in Settings, and handles iOS app-container UUID migrations cleanly.                                                                                                                                                        |
+| Area                           | Choice                                                      | Rationale                                                                                                                                                                                                                              |
+| :----------------------------- | :---------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **State Management**           | **Single Zustand Root Store (`useRootStore`)**              | Avoids Redux Toolkit boilerplate and split-store drift while cleanly separating persistent client UI state (`themeSlice`, `filterSlice`, `uiSlice`) from SQLite server data.                                                           |
+| **Local Persistence**          | **Normalized SQLite (`expo-sqlite`) + FTS5 + Snapshots**    | Supports composite B-tree index filtering, FTS5 full-text search, transactional integrity across 283 breeds / 2,354 images, and crash-safe snapshot promotion while preserving `favorites`.                                            |
+| **API & Offline Sync**         | **TanStack Query v5 (`offlineFirst`) + `SyncOrchestrator`** | Renders cached SQLite instantly on launch, handles offline/online revalidation automatically (`NetworkProvider`), and keeps stale cached data intact with retryable `SyncErrorBanner` on partial failures.                             |
+| **List vs. Payload Trade-off** | **`FlashList` v2 + `BreedCardModel` + Tiered Images**       | Mitigates per-row payload richness (nested traits, origins, sources, 10 images) by projecting 12 primitive fields + ~20 KB `thumb` assets for list scrolling, loading full records & `medium`/`large` images lazily on Detail/Gallery. |
+| **Image Cache**                | **Managed 100 MB LRU (`expo-file-system` + SQLite)**        | Guarantees offline primary thumbnails (`~6 MB`), deterministic byte telemetry in Settings, predictable LRU eviction, and resilient iOS container-path migration.                                                                       |
 
 ---
 
-## 8. Performance Report
+## 9. Performance Report
 
-Full raw command outputs and profiling tables live in [docs/PERFORMANCE.md](docs/PERFORMANCE.md):
+Full raw command outputs (`pnpm analyze:bundle`, `adb shell dumpsys gfxinfo`, `dumpsys meminfo`, `am start -W`, `sync_runs`) are documented in [docs/PERFORMANCE.md](docs/PERFORMANCE.md):
 
-| Measurement                                         | Target     | Measured Result                                                                                                                                             | Source                                              |
+| Measurement                                         | Target     | Measured Result                                                                                                                                             | Verification Source                                 |
 | :-------------------------------------------------- | :--------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------- |
-| **Cached Cold Start to Interactive (Android)**      | `< 3s`     | **704 ms `TotalTime` / 712 ms `WaitTime`** (`3,669 ms` uncached cold start)                                                                                 | `adb shell am start -W` (`Pixel_7_Pro` Release APK) |
+| **Cached Cold Start to Interactive (Android)**      | `< 3s`     | **704 ms `TotalTime` / 712 ms `WaitTime`** (`3,669 ms` uncached initial launch)                                                                             | `adb shell am start -W` (`Pixel_7_Pro` Release APK) |
 | **283-Breed `FlashList` Scroll Frame Stats**        | `60 FPS`   | **195 frames · 8 janky (4.10%) · 0 Missed Vsync · 0 Slow bitmap uploads** (`p50: 24ms`)                                                                     | `adb shell dumpsys gfxinfo` during 5 rapid swipes   |
 | **Memory Usage (`dumpsys meminfo`, Android)**       | `< 150 MB` | **137.7 MB Total PSS idle** (`46.9 MB` Native + `9.4 MB` Dalvik); **166.1 MB PSS peak during rapid 283-breed scroll** (`61.1 MB` Native + `18.6 MB` Dalvik) | `adb shell dumpsys meminfo com.amit.tripare`        |
 | **Initial Full Dataset Sync (6 pages, 283 breeds)** | —          | **13,365 ms (~13.4s)** for 283 breeds, 9 groups, 2,354 images, 1,441 sources, FTS5 index                                                                    | Live `sync_runs` row on iOS Release build           |
-| **Bundled Output Sizes**                            | Minimal    | **7.12 MB** iOS `.hbc` · **4.87 MB** Web chunks · **708 KB** fonts · **71 KB** branding · **108 MB** Android R8 universal APK                               | `pnpm analyze:bundle` & Release APK                 |
-| **Managed Image Cache & DB Size**                   | `≤ 100 MB` | **6.2 MB** (Android, 286 imgs) / **8.6 MB** (iOS, 299 imgs) · **2.7–2.8 MB** SQLite DB                                                                      | On-device Settings screen & SQLite inspection       |
+| **Bundled Output Sizes**                            | Minimal    | **7.12 MB** iOS `.hbc` (`7,462,845 B`) · **4.87 MB** Web chunks · **708 KB** fonts · **71 KB** branding · **108 MB** Android R8 APK                         | `pnpm analyze:bundle` & Release APK                 |
+| **Managed Image Cache & SQLite Size**               | `≤ 100 MB` | **6.2 MB** (Android, 286 imgs) / **8.6 MB** (iOS, 299 imgs) · **2.7–2.8 MB** SQLite DB                                                                      | On-device Settings & `tripare.db`                   |
 
-> _Note:_ Standalone Xcode Instruments `.trace` and React DevTools GUI `.flamegraph` files were not exported; runtime validation used `adb shell dumpsys gfxinfo`, `adb shell dumpsys meminfo`, `am start -W`, SQLite `sync_runs`, and `xcrun simctl` / `ps`.
+> _Note:_ Standalone Xcode Instruments `.trace` and React DevTools GUI `.flamegraph` files were not exported in headless CLI runs; native profiling used `adb shell dumpsys gfxinfo`, `dumpsys meminfo`, `am start -W`, SQLite `sync_runs`, and `xcrun simctl` / `ps`.
 
 ---
 
-## 9. Accessibility & Quality Assurance
+## 10. Accessibility, Testing & CI/CD
 
-- **Full Screen Reader Support ([docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)):** Semantic `accessibilityRole` (`header`, `button`, `tab`, `tablist`, `checkbox`, `radio`, `switch`, `link`, `progressbar`, `alert`), contextual `accessibilityLabel`s (including `"Remove <filter> filter"` chips, `TraitScale` plain-language summaries, `InfoRow` paired readouts), `accessibilityViewIsModal` on modals/sheets, `accessibilityLiveRegion="polite"` on offline/sync banners, `AccessibilityInfo.announceForAccessibility` on sync/network transitions, `≥ 48pt` touch targets, dynamic type scaling, and `useReducedMotion()` guards.
-- **Automated Tests (`src/__tests__/`):** 5 Jest/RNTL suites (**18 tests passing**) covering API schemas & dynamic pagination, domain classification (`wire` texture, size buckets, multi-select AND/OR rules, FTS sanitization), snapshot isolation & recovery, LRU image eviction, and Zustand store slices + UI components.
-- **Native End-to-End Verification ([docs/TESTING.md](docs/TESTING.md)):**
-  - **iOS XCUITest (`TripareUITests`):** **PASSED (1 test, 0 failures, `138.27s`)** matching elements strictly via accessibility labels across the entire flow.
-  - **Android ADB + `uiautomator` + Airplane Mode Cold Restart:** **PASSED** (`Small + Wire`, Details, Gallery Attribution, Favorites, Dark Mode, Airplane Mode cold start).
-  - **Maestro Flow (`.maestro/offline-explorer.yaml`):** Authored; standalone `maestro` CLI binary not installed on host (`NOT RUN`).
-- **CI/CD Pipelines ([docs/CICD.md](docs/CICD.md)):**
-  - [`.github/workflows/ci.yml`](.github/workflows/ci.yml): Format, strict TypeScript (`tsc --noEmit`), ESLint, Jest (`pnpm test` + `npm test` compatibility), and bundle verification.
+- **Accessibility ([docs/ACCESSIBILITY.md](docs/ACCESSIBILITY.md)):** Verified end-to-end via iOS XCUITest (`TripareUITests`, querying elements solely by `accessibilityLabel`) and Android `uiautomator dump` across every screen and component; audio TalkBack/VoiceOver speaker gestures remain `NOT TESTED` in headless simulator runs.
+- **Automated Tests (`src/__tests__/`, [docs/TESTING.md](docs/TESTING.md)):** `npm test` and `pnpm test` both pass **5 suites / 18 tests**; `pnpm typecheck` and `pnpm lint` report **0 errors and 0 warnings**.
+- **CI/CD ([docs/CICD.md](docs/CICD.md)):**
+  - [`.github/workflows/ci.yml`](.github/workflows/ci.yml): Format check, strict TypeScript (`tsc --noEmit`), ESLint, Jest (`pnpm test` + `npm test`), and bundle verification.
   - [`.github/workflows/live-api-smoke.yml`](.github/workflows/live-api-smoke.yml): Scheduled + manual live Dog API v2 schema & completeness verification (`scripts/validate-dataset.ts`).
 
 ---
 
-## 10. Repository Structure
+## 11. Repository Structure
 
 ```text
 tripare-ai-dog-explorer/
@@ -195,8 +249,8 @@ tripare-ai-dog-explorer/
 │   ├── fonts/                  # Locally bundled Manrope & DM Sans TTFs + SIL OFL 1.1 licenses
 │   └── images/                 # App icon & favicon
 ├── docs/                       # Complete architectural, API, DB, perf, accessibility & test docs
-│   ├── media/                  # Compressed iOS walkthrough video (ios-walkthrough.mp4)
-│   └── screenshots/            # Verified Release captures for iOS & Android
+│   ├── media/                  # iOS walkthrough MP4 (4.1 MB) & inline GIF preview (ios-walkthrough.gif)
+│   └── screenshots/            # Verified Release captures for iOS (14 PNGs) & Android (15 PNGs)
 ├── scripts/                    # Dataset schema check & Metro bundle analyzer scripts
 ├── src/
 │   ├── __tests__/              # 5 Jest + RNTL automated suites (18 tests)
@@ -218,32 +272,20 @@ tripare-ai-dog-explorer/
 
 ---
 
-## 11. Environment Configuration
-
-`.env.example` documents optional runtime overrides (no API keys required):
+## 12. Environment Configuration & Attribution
 
 ```bash
+# .env.example — Optional overrides (no API key required)
 EXPO_PUBLIC_DOG_API_BASE_URL=https://dogapi.dog/api/v2
 EXPO_PUBLIC_IMAGE_CACHE_MAX_MB=100
 ```
-
----
-
-## 12. Limitations & Known Notes
-
-- **Web Platform Persistence:** Web builds automatically use `WebStorageAdapter` (`AsyncStorage`) because `expo-sqlite` async native bindings + FTS5 target iOS and Android.
-- **Physical Screen Reader Audio & GUI Profilers:** Accessibility trees were verified via iOS XCUITest and Android `uiautomator`, and runtime performance via `adb shell dumpsys gfxinfo`/`meminfo`; physical VoiceOver/TalkBack audio gestures and standalone Xcode Instruments `.trace` / React DevTools Flamegraph GUI exports were not captured in headless simulator runs.
-
----
-
-## 13. API Attribution & Open-Source Licenses
 
 - **Breed Data & Photography Credits:** [Dog API v2](https://dogapi.dog/docs/api-v2) and individual Wikimedia Commons contributors (CC0, CC BY, CC BY-SA — author, license, and source URLs preserved per photo inside the Gallery Attribution sheet).
 - **Fonts:** [Manrope](assets/fonts/licenses/Manrope-OFL.txt) and [DM Sans](assets/fonts/licenses/DMSans-OFL.txt) licensed under SIL Open Font License (OFL 1.1).
 
 ---
 
-## 14. Full Engineering Documentation Index
+## 13. Full Engineering Documentation Index
 
 - [docs/PRODUCT_SPEC.md](docs/PRODUCT_SPEC.md) · [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md) · [docs/UI_UX_SPEC.md](docs/UI_UX_SPEC.md) · [docs/MOTION_DESIGN.md](docs/MOTION_DESIGN.md)
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/DECISIONS.md](docs/DECISIONS.md) · [docs/DATABASE.md](docs/DATABASE.md)

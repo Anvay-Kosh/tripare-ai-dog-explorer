@@ -1,23 +1,43 @@
 # Offline-First Synchronization Strategy (`docs/SYNC_STRATEGY.md`)
 
-## 1. Startup Sequence (`src/app/_layout.tsx`)
+## 1. Startup Sequence (`src/app/_layout.tsx` → `SyncStarter`)
 
-1. Initialize SQLite (`DatabaseProvider`) and run migrations (`PRAGMA user_version = 2`).
-2. Render cached UI immediately from `active_dataset` without blocking on network requests.
-3. Run `SyncRecovery.recoverInterruptedRuns()` to mark any crashed `in_progress` sync runs as `abandoned` and purge unpromoted `staging` snapshots.
-4. Check connectivity (`NetworkProvider`). Trigger `SyncService.runSync()` only if no active snapshot exists (`needsInitialSync`) or `lastSuccessfulSyncAt` exceeds **24 hours** (`FOREGROUND_REVALIDATION_MS`).
+1. **Immediate Cached Render:** `DatabaseProvider` opens SQLite (`tripare.db`) and runs `runDatabaseMigrations()` (`PRAGMA user_version = 2`). TanStack Query hooks immediately query `active_dataset` so cached breeds and thumbnails render with zero network dependency (`704 ms` measured Android cached cold start).
+2. **Crash Recovery (`SyncRecovery`):** On startup, `syncService.recoverInterruptedRun()` transitions any leftover `in_progress` rows in `sync_runs` (caused by process termination mid-sync) to `abandoned` and purges unpromoted `staging` snapshot rows so partial syncs never surface to UI.
+3. **Freshness Check:** If `isOnline` is true (`NetworkProvider`), `SyncStarter` checks `needsInitialSync()` or `isDataStale()` (`> 24h` threshold). Freshly synced devices skip unnecessary network work.
 
-## 2. Sync Pipeline (`src/services/sync/SyncOrchestrator.ts`)
+---
 
-1. **Checking:** Create `sync_runs` row and new `snap-<timestamp>` staging ID.
-2. **Downloading:** Fetch all 9 groups (`GET /groups?page[size]=50`), then traverse all breed pages dynamically (`page[size]=48`) updating progress listeners.
-3. **Enrichment (`DetailEnrichmentPool`):** Inspect `detailComplete`. Any incomplete records are enriched via `GET /breeds/:id` in a bounded pool (concurrency `4`, minimum `250ms` interval) respecting the 300 req/min rate limit.
-4. **Validating (`SyncValidator`):** Verify non-empty groups and breeds, unique IDs, detail completeness, and group relationship integrity.
-5. **Committing:** Write all rows inside an atomic SQLite transaction (`stageSnapshot`), switch `active_dataset` + rebuild `breeds_fts` (`activateSnapshot`), remove stale snapshots (`cleanupSnapshots`), and update `sync_metadata`.
-6. **Background Thumbnail Pre-Cache:** Enqueue primary `thumb` downloads (`~20 KB` WebP × 283 ≈ 6 MB) in `ImageCacheService` without blocking UI availability.
+## 2. Atomic Staging Sync Sequence (`SyncOrchestrator.execute`)
 
-## 3. Failure & Recovery Guarantees
+```mermaid
+sequenceDiagram
+    participant UI as Expo Router / TanStack Query
+    participant Sync as SyncOrchestrator
+    participant API as Dog API v2
+    participant DB as SQLite (tripare.db)
+    participant Img as ImageCacheService
 
-- **Failed Refresh:** Active snapshot, search index, and favorites remain 100% intact; UI shows non-blocking `SyncErrorBanner`.
-- **Network Restoration:** `NetworkProvider` observes offline → online transitions and revalidates only when initial data is missing or stale.
-- **Process Kill Mid-Sync:** Staging data never leaks into `active_dataset`; next boot abandons the incomplete run and cleans partial staging rows.
+    UI->>Sync: runSync(reason)
+    Sync->>DB: createRun("in_progress", snap-TS)
+    Sync->>API: GET /groups?page[size]=50 (9 groups)
+    loop Pages 1..N (next != null)
+        Sync->>API: GET /breeds?page[number]=p&page[size]=48
+        Sync-->>UI: emit progress (received/expected)
+    end
+    Sync->>Sync: enrichIncompleteBreeds (if !detailComplete)
+    Sync->>Sync: validateSynchronizedDataset()
+    Sync->>DB: BEGIN TRANSACTION -> stageSnapshot(snap-TS)
+    Sync->>DB: activateSnapshot(snap-TS) + rebuild breeds_fts
+    Sync->>DB: cleanupObsoleteSnapshots (favorites untouched!)
+    Sync-->>UI: invalidate breeds, groups, sync.meta queries
+    Sync->>Img: preCachePrimaryThumbnails (283 WebPs ~6MB)
+```
+
+---
+
+## 3. Why Immutable Snapshots Instead of Direct `UPSERT` / `DELETE`?
+
+- **Zero Partial-Sync UI Torn Reads:** Writing into `snap-<timestamp>` means the active UI continues reading a complete, internally consistent `active_snapshot_id` throughout slow or flaky downloads.
+- **Zero Favorite / History Loss:** User tables (`favorites`, `recently_viewed`) live outside `snapshot_id`, keyed solely by `breed_id`, so swapping snapshots or purging stale catalogs never erases user bookmarks.
+- **Graceful Network Failure:** On HTTP timeout, `429`, malformed schema, or connection drop midway through page 4 of 6, `SyncOrchestrator` rolls back/marks the run failed, preserves the previous `active_snapshot_id`, updates `sync_metadata.last_error`, announces politely to screen readers (`AccessibilityInfo`), and surfaces a retryable `SyncErrorBanner` without disturbing cached browsing.

@@ -2,34 +2,42 @@
 
 ## 1. Layered Architecture
 
-Tripare AI separates concerns cleanly into four layers:
+Tripare AI separates concerns strictly across four architectural layers (**Presentation → Application → Domain → Infrastructure**), ensuring UI components contain zero SQL queries, zero raw `fetch()` calls, and zero API DTO assumptions:
 
 1. **Presentation Layer (`src/app/`, `src/components/`, `src/features/*/components/`):**
-   Screens, navigation, reusable UI tokens, and presentation view models (`BreedCardModel`). Contains zero SQL and zero direct `fetch()` logic.
-2. **Application Layer (`src/features/*/hooks/`, `src/services/sync/`):**
-   TanStack Query hooks (`useBreedQueries.ts`) coordinating SQLite reads, sync mutations, single-breed refreshes, and cache invalidations alongside `SyncOrchestrator`, `SyncValidator`, and `SyncRecovery`.
+   Typed Expo Router file-based screens, design tokens (`src/theme/`), accessible UI primitives (`AppButton`, `SearchInput`, `SelectionChip`, `BottomSheet`, `CustomAlertOverlay`, `OfflineBanner`), and presentation view models (`BreedCardModel`). Fonts (9 weights of **Manrope** & **DM Sans**) are loaded via `useFonts` and SplashScreen remains visible until fonts and `useRootStore.persist.hasHydrated()` both resolve.
+2. **Application Layer (`src/features/*/hooks/`, `src/services/sync/`, `src/providers/`):**
+   - `QueryProvider` configures TanStack React Query v5 (`networkMode: 'offlineFirst'`).
+   - `useBreedQueries.ts` exposes reactive SQLite-backed queries (`useBreedCardsQuery`, `useFilteredBreedsQuery`, `useBreedDetailQuery`, `useGroupSummariesQuery`, `useFavoriteCardsQuery`) and mutations (`useSyncMutation`, `useRefreshBreedDetailMutation`, `useToggleFavoriteMutation`).
+   - `SyncOrchestrator`, `SyncValidator`, `SyncRecovery`, and `DetailEnrichmentPool` coordinate staged remote ingestion without ever disrupting UI availability.
 3. **Domain Layer (`src/domain/`):**
-   Pure TypeScript entities (`Breed`, `BreedGroup`, `BreedFilters`, `SyncProgress`) and business rules (`classifySize`, `matchesCoatFilter`, `evaluateBreedFilters`, `sortBreedCards`, `interpretTraitScore`, `sanitizeFtsQuery`) with zero React Native dependencies.
+   Pure TypeScript types (`Breed`, `BreedGroupSummary`, `BreedCardModel`, `BreedFilters`, `SyncProgress`) and deterministic classification/filtering helpers (`deriveCombinedWeightMidpoint`, `classifySize`, `matchesCoatOption`, `evaluateBreedFilters`, `sortBreedCards`, `interpretTraitScore`, `sanitizeFtsQuery`) with zero React Native dependencies.
 4. **Infrastructure Layer (`src/database/`, `src/services/api/`, `src/services/images/`, `src/services/network/`):**
-   Expo SQLite + FTS5 repositories with immutable staging snapshots, Zod-validated HTTP client, Expo FileSystem 100 MB LRU image cache, and `expo-network` listener.
+   - `SqliteAdapter` (`expo-sqlite` + conditional FTS5 + `LIKE` fallback) and `WebStorageAdapter` (`AsyncStorage` fallback on web).
+   - `client.ts` (Zod-validated HTTP client handling `429 Retry-After`, exponential backoff + jitter, empty `404` bodies) and `pagination.ts` (`traverseAllBreedPages`).
+   - `ImageCacheService` + `ImageEvictionService` + `ImagePrefetchService` (`expo-file-system` `Directory`/`File`/`Paths` with 100 MB LRU eviction and iOS container-UUID migration fallback).
 
-## 2. Data Flow Diagram
+---
+
+## 2. Runtime Data Flow & Sync Pipeline
 
 ```mermaid
 flowchart LR
-    API["Dog API v2\n(/breeds, /groups, /breeds/:id)"] -->|Zod + Normalizer| SYNC["SyncOrchestrator\n(Staging Snapshot + Validator)"]
-    SYNC -->|Atomic Promotion| DB[("SQLite + FTS5\n(active_dataset)")]
-    CDN["images.dogapi.dog"] -->|Bounded Cache <=100MB| IMG["ImageCacheService\n(expo-file-system + LRU)"]
+    API["Dog API v2\n(/breeds 6 pages + /groups + /breeds/:id)"] -->|Zod v4 + normalize.ts| SYNC["SyncOrchestrator\n(Validator + EnrichmentPool)"]
+    SYNC -->|Atomic Staging Swap| DB[("SQLite + FTS5\n(active_dataset + favorites)")]
+    CDN["images.dogapi.dog\n(2,354 images)"] -->|100 MB LRU Cache| IMG["ImageCacheService\n(thumb -> medium -> large)"]
     IMG --> DB
-    DB -->|Typed Queries| TQ["TanStack Query\n(Orchestration & Invalidation)"]
-    ZUSTAND["Zustand useRootStore\n(themeSlice, filterSlice, uiSlice)"] --> UI["Expo Router UI\n(Explore, Discover, Favorites, Detail)"]
+    DB -->|BreedCardModel / Detail| TQ["TanStack Query v5\n(offlineFirst + invalidation)"]
+    ZUSTAND["Single Zustand Root Store\n(themeSlice · filterSlice · uiSlice)"] --> UI["Expo Router Screens\n(FlashList · Reanimated · A11y)"]
     TQ --> UI
 ```
 
-## 3. State Ownership
+---
 
-| State Layer                  | Owns                                                                                                                                                | Never Owns                                          |
-| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
-| **SQLite (`expo-sqlite`)**   | All 283 breeds, 9 groups, traits, 2,354 images & attributions, sources, favorites, recently viewed, sync snapshots/runs, `image_cache` metadata     | Transient modal visibility, temporary filter drafts |
-| **TanStack Query**           | Async read caching of SQLite queries, manual/background sync mutations, single-breed refresh lifecycle, query invalidation                          | Permanent offline source of truth                   |
-| **Zustand (`useRootStore`)** | `themeSlice` (default `'light'`), `filterSlice` (active filters, search query, sort, viewMode, recent searches), `uiSlice` (modals, toasts, alerts) | Duplicate copies of the 283-breed catalog           |
+## 3. State Ownership Boundaries
+
+| Layer                        | Owns                                                                                                                                                                                                          | Never Owns                                         |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | :------------------------------------------------- |
+| **SQLite (`expo-sqlite`)**   | All 283 breeds, 9 groups, 11 traits + temperaments, 2,354 images & Wikimedia attributions, 1,441 sources, user `favorites`, `recently_viewed`, `dataset_snapshots`, `sync_runs`, `image_cache`                | Transient filter drafts or open bottom-sheet flags |
+| **TanStack Query v5**        | In-memory query cache over SQLite reads, deduped refresh/sync mutations (`useSyncMutation`, `useRefreshBreedDetailMutation`), automatic invalidation after snapshot swaps                                     | Authoritative offline dataset storage              |
+| **Zustand (`useRootStore`)** | `themeSlice` (`'light'` Ivory default), `filterSlice` (search query, multi-select groups/sizes/coats/hypo/trait minimums, sort, `groupByGroup`, bounded `recentSearches`), `uiSlice` (toasts, alerts, modals) | Duplicated 283-breed catalog arrays                |
